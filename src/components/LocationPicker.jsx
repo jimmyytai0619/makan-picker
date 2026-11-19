@@ -59,8 +59,11 @@ export default function LocationPicker({ value, onChange }) {
   if (value) {
     return (
       <div className="flex items-center justify-between gap-3 rounded-2xl bg-candy-pink-soft/60 p-3">
-        <span className="min-w-0 font-bold text-plum">📍 {value.label === 'My current location' ? 'Last selected GPS position' : value.label}</span>
-        <a href={googleMapsPlaceUrl(value)} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-bold text-candy-pink">Check pin ↗</a>
+        <div className="min-w-0">
+          <span className="block font-bold text-plum">📍 {value.label === 'My current location' ? 'Last selected GPS position' : value.label}</span>
+          <span className="block text-xs font-semibold text-plum/55">Check the pin before starting, especially for similarly named places.</span>
+        </div>
+        <a href={googleMapsPlaceUrl(value)} target="_blank" rel="noreferrer" aria-label={`Check the pin for ${value.label}`} className="shrink-0 text-xs font-bold text-candy-pink">Check pin ↗</a>
         <button
           type="button"
           onClick={() => onChange(null)}

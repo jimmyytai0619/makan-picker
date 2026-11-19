@@ -3,10 +3,12 @@
 export const ALL_PLACE_TYPES = [
   'restaurant',
   'cafe',
+  'coffee_shop',
   'fast_food',
   'food_court',
   'ice_cream',
   'bakery',
   'pastry',
   'beverages',
+  'confectionery',
 ]

@@ -15,7 +15,7 @@
  */
 
 /**
- * @typedef {'cafe'|'restaurant'|'fast_food'|'ice_cream'|'food_court'|'bakery'|'pastry'|'beverages'|'saved'} PlaceCategory
+ * @typedef {'cafe'|'coffee_shop'|'restaurant'|'fast_food'|'ice_cream'|'food_court'|'bakery'|'pastry'|'beverages'|'confectionery'|'saved'} PlaceCategory
  * The OSM `amenity` or `shop` tag, or 'saved' for cafes from the user's own list.
  */
 

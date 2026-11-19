@@ -4,6 +4,7 @@
 
 export const CATEGORY_STYLE = {
   cafe: { emoji: '☕', label: 'Cafe', bg: 'from-candy-peach to-candy-butter' },
+  coffee_shop: { emoji: '☕', label: 'Coffee shop', bg: 'from-candy-peach to-candy-butter' },
   restaurant: { emoji: '🍛', label: 'Restaurant', bg: 'from-candy-pink-soft to-candy-peach' },
   fast_food: { emoji: '🍔', label: 'Fast food', bg: 'from-candy-butter to-candy-peach' },
   food_court: { emoji: '🍜', label: 'Food court', bg: 'from-candy-mint to-candy-sky' },
@@ -11,6 +12,7 @@ export const CATEGORY_STYLE = {
   bakery: { emoji: '🥐', label: 'Bakery', bg: 'from-candy-butter to-candy-pink-soft' },
   pastry: { emoji: '🍰', label: 'Cakes & pastry', bg: 'from-candy-pink-soft to-candy-lilac' },
   beverages: { emoji: '🧋', label: 'Drinks', bg: 'from-candy-lilac to-candy-sky' },
+  confectionery: { emoji: '🍬', label: 'Sweets', bg: 'from-candy-pink-soft to-candy-lilac' },
   saved: { emoji: '💖', label: 'Saved cafe', bg: 'from-candy-pink-soft to-candy-lilac' },
 }
 

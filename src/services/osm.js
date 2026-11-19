@@ -25,7 +25,7 @@ const PLACES_API_URL = '/api/places' // same website, so no CORS problems
 
 // Bump this whenever api/places.js starts sending new data. It changes the URL,
 // so Vercel's CDN can't hand out an old cached answer that's missing it.
-const PLACES_API_VERSION = '4'
+const PLACES_API_VERSION = '6'
 
 // Our server tries 2 Overpass servers (12 s each), so wait a little longer than that.
 const PLACES_TIMEOUT_MS = 30000
@@ -212,10 +212,10 @@ async function fetchPlaces(url) {
  */
 export async function searchNearbyPlaces({ center, radiusKm, placeTypes }) {
   const params = new URLSearchParams({
-    // Rounded to ~100 m, so people searching from almost the same spot share
-    // one cached answer on Vercel's CDN. Distances still use the exact center.
-    lat: center.lat.toFixed(3),
-    lng: center.lng.toFixed(3),
+    // Rounded to ~10 m, so nearby searches can share a cached answer without
+    // moving a 1 km boundary enough to lose a venue. Distances use the exact center.
+    lat: center.lat.toFixed(4),
+    lng: center.lng.toFixed(4),
     radiusKm: String(radiusKm),
     types: placeTypes.join(','),
     v: PLACES_API_VERSION,
@@ -246,8 +246,35 @@ export async function searchNearbyPlaces({ center, radiusKm, placeTypes }) {
 }
 
 function mapPlaces(elements, center, radiusKm) {
-  return elements
+  const places = elements
     .map(element => toRestaurant(element, center))
     .filter(place => place !== null && place.distanceInKm <= radiusKm)
-    .sort((a, b) => a.distanceInKm - b.distanceInKm)
+  return dedupePlaces(places).sort((a, b) => a.distanceInKm - b.distanceInKm)
+}
+
+/**
+ * OSM can describe one venue twice: once as a point and again as its building
+ * outline. Keep the more complete record when identically named records are
+ * within 20 m. The small distance deliberately keeps separate chain branches
+ * in the same mall visible.
+ *
+ * @param {import('../models').Restaurant[]} places
+ */
+function dedupePlaces(places) {
+  const normalizedName = (name) => name.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+  const details = (place) => [place.address, place.website, place.cuisine, place.openingHours].filter(Boolean).length
+  const kept = []
+
+  for (const place of places) {
+    const duplicateIndex = kept.findIndex((other) =>
+      normalizedName(other.name) === normalizedName(place.name) &&
+      distanceInKm(other, place) <= 0.02,
+    )
+    if (duplicateIndex === -1) {
+      kept.push(place)
+    } else if (details(place) > details(kept[duplicateIndex])) {
+      kept[duplicateIndex] = place
+    }
+  }
+  return kept
 }

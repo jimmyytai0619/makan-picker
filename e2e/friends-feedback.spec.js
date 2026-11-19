@@ -23,12 +23,17 @@ test('start swipe, enforce 1 km, save and revisit the same map pin after reload'
   await expect(page.getByText(/tap a location result to enable/)).toBeVisible()
   await selectLocation(page)
   await expect(page.getByRole('button', { name: 'Start swiping 💘' })).toBeEnabled()
+  await expect(page.getByRole('link', { name: /Check the pin for Faber Towers/ })).toHaveAttribute(
+    'href',
+    'https://www.google.com/maps/search/?api=1&query=3.1015294%2C101.6851476',
+  )
   await page.getByRole('button', { name: 'Start swiping 💘' }).click()
   await expect(page.getByText('1 / 2')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Faber Cafe' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Damansara Cafe' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Like', exact: true }).click()
   await expect(page.getByText('2 / 2')).toBeVisible()
+  await expect(page.getByRole('button', { name: '⭐ Library (1)' })).toBeVisible()
   await page.getByRole('button', { name: '← Filters' }).click()
   await page.getByRole('button', { name: '⭐ Library', exact: true }).click()
   await expect(page.getByRole('button', { name: /Faber Cafe.*View place/ })).toBeVisible()

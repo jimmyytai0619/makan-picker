@@ -65,8 +65,8 @@ describe('nearby distance accuracy', () => {
     }))
     vi.stubGlobal('fetch', fetch)
     const options = { radiusKm: 3, placeTypes: ['cafe'] }
-    const first = await searchNearbyPlaces({ ...options, center: { lat: 4.1001, lng: 102.7 } })
-    const second = await searchNearbyPlaces({ ...options, center: { lat: 4.1004, lng: 102.7 } })
+    const first = await searchNearbyPlaces({ ...options, center: { lat: 4.10001, lng: 102.7 } })
+    const second = await searchNearbyPlaces({ ...options, center: { lat: 4.10004, lng: 102.7 } })
     expect(fetch).toHaveBeenCalledTimes(1)
     expect(second[0].distanceInKm).toBeGreaterThan(first[0].distanceInKm * 3)
   })
@@ -78,6 +78,16 @@ describe('nearby distance accuracy', () => {
     ] })))
     const places = await searchNearbyPlaces({ center: { lat: 3, lng: 103 }, radiusKm: 1, placeTypes: ['cafe'] })
     expect(places.map(p => p.name)).toEqual(['Inside'])
+  })
+  it('keeps distinct branches but collapses duplicate OSM shapes for one venue', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(200, { elements: [
+      { type: 'node', id: 1, lat: 3, lon: 103, tags: { name: 'Nasi Kandar', amenity: 'restaurant' } },
+      { type: 'way', id: 2, lat: 3.00005, lon: 103, tags: { name: 'Nasi Kandar', amenity: 'restaurant', opening_hours: 'Mo-Su 10:00-22:00' } },
+      { type: 'node', id: 3, lat: 3.0003, lon: 103, tags: { name: 'Nasi Kandar', amenity: 'restaurant' } },
+    ] })))
+    const places = await searchNearbyPlaces({ center: { lat: 3, lng: 103 }, radiusKm: 1, placeTypes: ['restaurant'] })
+    expect(places).toHaveLength(2)
+    expect(places[0].openingHours).toBe('Mo-Su 10:00-22:00')
   })
 })
 

@@ -32,10 +32,6 @@ const SCREENS = {
   REMOVED: 'removed',
 }
 
-// Only a safety limit. (It used to be 25, which hid most places: near Bandar Tun
-// Hussein Onn the map has 200+ named food places within 3 km.)
-const MAX_PLACES = 300
-
 export default function App() {
   // --- App-wide state ---
   const [screen, setScreen] = useState(SCREENS.FILTER)
@@ -117,7 +113,10 @@ export default function App() {
     const searchId = ++searchIdRef.current
     setIsSearching(true)
     try {
-      const found = (await findPlaces(newFilters)).slice(0, MAX_PLACES)
+      // Do not cut off a dense area after an arbitrary number of nearby places.
+      // The swipe view renders only its current cards and the wheel samples 12,
+      // so keeping the complete, deduplicated result set is still lightweight.
+      const found = await findPlaces(newFilters)
       if (searchId !== searchIdRef.current) return // cancelled while waiting
       const eligible = found.filter(p => !newFilters.hideClosed || p.openStatus !== 'closed')
       setResults(eligible)
@@ -291,6 +290,8 @@ export default function App() {
             likedCount={likedRestaurants.length}
             isFavourite={favourites.some(p => p.id === visibleResults[swipeIndex]?.id)}
             onFavourite={() => toggleFavourite(visibleResults[swipeIndex])}
+            favouritesCount={favourites.length}
+            onShowLibrary={() => setScreen(SCREENS.LIBRARY)}
             canUndo={swipeHistory.length > 0}
             onSwipe={handleSwipe}
             onUndo={handleUndoSwipe}

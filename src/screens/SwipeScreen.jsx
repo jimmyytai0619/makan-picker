@@ -31,6 +31,8 @@ export default function SwipeScreen({
   isNearby,
   isFavourite,
   onFavourite,
+  favouritesCount,
+  onShowLibrary,
   currentIndex,
   likedCount,
   canUndo,
@@ -180,7 +182,16 @@ export default function SwipeScreen({
 
       <p className="text-center text-xs font-bold text-plum/40">Swipe right to save in Library 😋 · left to skip</p>
 
-      {onFavourite && <button onClick={onFavourite} disabled={exit !== null} aria-pressed={isFavourite} className="rounded-full bg-white py-2 text-sm font-bold text-candy-pink">{isFavourite ? '★ Saved in Library' : '☆ Save favourite in Library'}</button>}
+      {onFavourite && (
+        <div className="flex gap-2">
+          <button onClick={onFavourite} disabled={exit !== null} aria-pressed={isFavourite} className="flex-1 rounded-full bg-white py-2 text-sm font-bold text-candy-pink">{isFavourite ? '★ Saved in Library' : '☆ Save favourite in Library'}</button>
+          {onShowLibrary && (
+            <button onClick={onShowLibrary} className="rounded-full bg-candy-pink-soft px-4 py-2 text-sm font-bold text-candy-pink">
+              ⭐ Library{favouritesCount ? ` (${favouritesCount})` : ''}
+            </button>
+          )}
+        </div>
+      )}
 
       <ActionButtons
         onSkip={() => setExit('left')}
