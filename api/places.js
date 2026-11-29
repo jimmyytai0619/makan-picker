@@ -22,7 +22,30 @@ const OVERPASS_SERVERS = [
 ]
 
 const USER_AGENT = 'MakanPicker/0.1 (+https://makan-picker.vercel.app)'
-const TIMEOUT_PER_SERVER_MS = 8000
+// 3 free servers × 6 s, plus the Geoapify backup (8 s), stays under 30 s.
+const TIMEOUT_PER_SERVER_MS = 6000
+
+// BACKUP: Geoapify (https://www.geoapify.com) serves the same OpenStreetMap data
+// from its own servers. Used only when every free Overpass server fails, and only
+// if GEOAPIFY_API_KEY is set in Vercel → Settings → Environment Variables.
+// Free plan: 3,000 credits a day (1 credit per 20 places), no credit card.
+const GEOAPIFY_URL = 'https://api.geoapify.com/v2/places'
+const GEOAPIFY_TIMEOUT_MS = 8000
+const GEOAPIFY_LIMIT = 500 // the most one request may return
+// Our place type -> Geoapify's category name for it.
+const GEOAPIFY_CATEGORIES = {
+  restaurant: 'catering.restaurant',
+  cafe: 'catering.cafe',
+  coffee_shop: 'catering.cafe.coffee_shop',
+  fast_food: 'catering.fast_food',
+  food_court: 'catering.food_court',
+  ice_cream: 'catering.ice_cream',
+  bakery: 'commercial.food_and_drink.bakery',
+  pastry: 'commercial.food_and_drink.bakery',
+  beverages: 'commercial.food_and_drink.drinks',
+  confectionery: 'commercial.food_and_drink.confectionery',
+}
+const OSM_TYPES = { n: 'node', w: 'way', r: 'relation', node: 'node', way: 'way', relation: 'relation' }
 // The browser rounds a search center to 4 decimal places. 20 m covers the
 // largest possible shift from that rounded point, including diagonal movement.
 const CENTER_ROUNDING_BUFFER_METERS = 20
@@ -150,6 +173,90 @@ export async function fetchFromOverpass(query, servers = OVERPASS_SERVERS, timeo
   throw new Error(`All Overpass servers failed -> ${failures.join(' | ')}`)
 }
 
+/**
+ * The backup search. Returns places in the SAME shape Overpass uses
+ * ({ type, id, lat, lon, tags }), so the app can't tell the difference.
+ * @returns {Promise<{ elements: any[], server: string }>}
+ */
+export async function fetchFromGeoapify({ lat, lng, radiusKm, types }, apiKey, timeoutMs = GEOAPIFY_TIMEOUT_MS) {
+  const categories = [...new Set(types.map((type) => GEOAPIFY_CATEGORIES[type]))]
+  const url = new URL(GEOAPIFY_URL)
+  url.search = new URLSearchParams({
+    categories: categories.join(','),
+    // Geoapify writes longitude first. Same 20 m buffer as the Overpass query.
+    filter: `circle:${lng.toFixed(5)},${lat.toFixed(5)},${Math.round(radiusKm * 1000) + CENTER_ROUNDING_BUFFER_METERS}`,
+    bias: `proximity:${lng.toFixed(5)},${lat.toFixed(5)}`, // nearest first, if there are more than the limit
+    limit: String(GEOAPIFY_LIMIT),
+    apiKey,
+  })
+
+  let response
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
+  } catch (err) {
+    throw new Error(`Geoapify failed -> ${err.name}`)
+  }
+  // Never log the URL: it contains the key.
+  if (!response.ok) throw new Error(`Geoapify failed -> HTTP ${response.status}`)
+  const data = await response.json()
+  const elements = (data.features ?? []).map((feature) => geoapifyToElement(feature, types)).filter(Boolean)
+  return { elements, server: 'api.geoapify.com' }
+}
+
+/**
+ * One Geoapify place -> one Overpass-style element. Geoapify keeps the original
+ * OpenStreetMap record in `datasource.raw`, including its id, so a place gets the
+ * same "osm-node-123" id either way (the removed list depends on that).
+ */
+export function geoapifyToElement(feature, types) {
+  const props = feature?.properties ?? {}
+  const raw = props.datasource?.raw ?? {}
+  const type = OSM_TYPES[raw.osm_type]
+  const id = Number(raw.osm_id)
+  if (!type || !Number.isSafeInteger(id) || id <= 0) return null // not from OSM: no stable id
+
+  const tags = {}
+  for (const key of KEPT_TAGS) {
+    if (typeof raw[key] === 'string' && raw[key]) tags[key] = raw[key]
+  }
+  // Fill gaps from Geoapify's own cleaned-up fields.
+  const fallback = {
+    name: props.name,
+    'addr:housenumber': props.housenumber,
+    'addr:street': props.street,
+    'addr:postcode': props.postcode,
+    'addr:city': props.city,
+    website: props.website,
+  }
+  for (const [key, value] of Object.entries(fallback)) {
+    if (!tags[key] && typeof value === 'string' && value) tags[key] = value
+  }
+  if (!tags.name) return null
+
+  // The app shows a place's category from `amenity`/`shop`. If OSM's own tag is
+  // missing, use the first requested type whose Geoapify category matched.
+  if (!tags.amenity && !tags.shop) {
+    const matched = types.find((t) => (props.categories ?? []).includes(GEOAPIFY_CATEGORIES[t]))
+    if (matched) tags[PLACE_TYPES[matched]] = matched
+  }
+
+  return { type, id, lat: props.lat, lon: props.lon, tags }
+}
+
+/** Overpass first; if every free server fails, the Geoapify backup (when a key is set). */
+export async function findPlaces(params, apiKey = process.env.GEOAPIFY_API_KEY) {
+  try {
+    return await fetchFromOverpass(buildQuery(params))
+  } catch (overpassError) {
+    if (!apiKey) throw overpassError
+    try {
+      return await fetchFromGeoapify(params, apiKey)
+    } catch (backupError) {
+      throw new Error(`${overpassError.message} || ${backupError.message}`)
+    }
+  }
+}
+
 /** Turns an Overpass element into a small object with just what the app needs. */
 function trimElement(element) {
   const tags = {}
@@ -186,7 +293,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { elements, server } = await fetchFromOverpass(buildQuery(params))
+    const { elements, server } = await findPlaces(params)
     return sendJson(
       res,
       200,

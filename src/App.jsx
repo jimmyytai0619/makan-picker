@@ -406,6 +406,16 @@ export default function App() {
           >
             OpenStreetMap contributors
           </a>
+          {/* Required by Geoapify's free plan (the backup map search in api/places.js) */}
+          {' · Powered by '}
+          <a
+            href="https://www.geoapify.com/"
+            target="_blank"
+            rel="noreferrer"
+            className="font-bold text-plum/50 hover:text-candy-pink"
+          >
+            Geoapify
+          </a>
         </footer>
       </main>
     </div>
