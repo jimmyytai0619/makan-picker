@@ -1,0 +1,16 @@
+# makan-picker
+
+## Hosting and data access
+- **Vercel:** use the `vercel` CLI. The repo is linked (`.vercel/`, team `jimmyytai0619s-projects`) and logged in. The claude.ai Vercel connector answers 403 for this team even after approval.
+  - Runtime logs keep only 30 min (Hobby plan): reproduce the request, then `vercel logs --environment production --query '<text>'`.
+  - Preview URLs are behind Vercel login: test them with `vercel curl <url>/<path> --yes`.
+- **Supabase:** project `makan-picker`, ref `dsglmibryexsyjdyalfi`, in the owner's own org. Keys are set by hand in Vercel; never reconnect the Vercel Supabase integration (removing it deleted the old database in Nov 2026).
+  - Read status from `supabase projects list`. Its REST URL answers 401 even when the project is dead.
+  - `supabase login` needs a TTY: ask the owner to run it in Terminal.
+- **The app does not call Supabase.** Hidden places live in each phone's localStorage. `/api/removed` is a legacy endpoint, kept awake by `.github/workflows/keep-supabase-awake.yml`.
+
+## Map search
+`api/places.js` tries 3 free Overpass mirrors, then Geoapify (`GEOAPIFY_API_KEY`, free plan, 3,000 credits/day, 1 + 1 per 20 places). Overpass is often down: before blaming the code, run one query against each mirror with curl. A new place type needs an entry in both `PLACE_TYPES` and `GEOAPIFY_CATEGORIES` (a test enforces it).
+
+## Owner
+Beginner: explain in plain words, and give Terminal steps for anything they must run themselves.

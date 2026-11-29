@@ -1,11 +1,15 @@
-# Supabase's free plan pauses a database after about a week with no activity.
+# 1) Supabase's free plan pauses a database after about a week with no activity.
 # The app only touches it when someone removes or restores a place, so on a
 # quiet week it would pause (the "restoring" problem from Nov 2026).
 #
 # Every 3 days this asks the live app for the removed list. That runs a real
 # query on Supabase, which counts as activity. It calls our own website, so
 # no Supabase key is needed in GitHub.
-name: Keep Supabase awake
+#
+# 2) It also runs one real place search, so if every map source fails
+# (as all the free Overpass servers did in Nov 2026), this job fails and
+# GitHub emails the repo owner. Costs at most ~2 Geoapify credits.
+name: Keep Supabase awake + check search
 
 on:
   schedule:
@@ -24,3 +28,14 @@ jobs:
           echo "$body"
           # "shared":true means the app really reached Supabase.
           echo "$body" | grep -q '"shared":true'
+
+      - name: Check that place search returns places
+        run: |
+          # "check=<time>" makes the URL new each run, so Vercel's saved copy
+          # of an old answer can't hide an outage.
+          url="https://makan-picker.vercel.app/api/places?lat=3.1579&lng=101.7116&radiusKm=0.5&types=cafe&check=$(date +%s)"
+          curl -sS --fail-with-body -m 45 -D headers.txt -o body.json "$url"
+          grep -i '^x-data-source' headers.txt || true
+          count=$(python3 -c "import json; print(len(json.load(open('body.json'))['elements']))")
+          echo "places found: $count"
+          test "$count" -gt 0

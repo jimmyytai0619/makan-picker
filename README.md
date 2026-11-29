@@ -89,6 +89,17 @@ npm run test:e2e # mobile-layout browser regression tests (install Chromium firs
 
 Personal preferences, hidden places, favourites and recent winners work without database setup. The legacy `/api/removed` endpoint can still be configured using [`docs/supabase.sql`](docs/supabase.sql); the current app does not call it.
 
+## Environment variables
+
+Set in Vercel → Settings → Environment Variables (Production and Preview). Nothing is required to run locally.
+
+| Name | Used by | What it does |
+|---|---|---|
+| `GEOAPIFY_API_KEY` | `api/places.js` | Optional. Turns on the Geoapify backup when every free Overpass server fails. Free plan, no card. |
+| `SUPABASE_URL` (or `VITE_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`) | `api/_removedStore.js` | Supabase project address for the legacy `/api/removed` list. |
+| `SUPABASE_SECRET_KEY` (or the older `SUPABASE_SERVICE_ROLE_KEY`) | `api/_removedStore.js` | Server-only Supabase key. Never sent to the browser. |
+| `VERCEL` | `api/_removedStore.js` | Set by Vercel automatically; tells the server it is running on Vercel. |
+
 ## Project structure
 
 ```
