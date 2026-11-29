@@ -8,12 +8,11 @@ import ResultScreen from './screens/ResultScreen'
 import SavedScreen from './screens/SavedScreen'
 import RemovedScreen from './screens/RemovedScreen'
 import LibraryScreen from './screens/LibraryScreen'
-import { usePlaceLibrary } from './hooks/usePlaceLibrary'
+import { useAccount } from './hooks/useAccount'
+import { AccountBar, AccountError, SignInPrompt } from './components/AccountBar'
 import { cleanFilters, readStored, writeStored, loadPreviousSearch, validPlaces } from './utils/preferences'
 import { ALL_PLACE_TYPES } from './data/placeTypes'
 import { searchNearbyPlaces } from './services/osm'
-import { useSavedCafes } from './hooks/useSavedCafes'
-import { useRemovedPlaces } from './hooks/useRemovedPlaces'
 import { addOpenStatus } from './utils/openingHours'
 import { markSavedPlaces, matchesKeywords, savedCafeToRestaurant, shuffle } from './utils/results'
 import { addLike } from './utils/likes'
@@ -41,7 +40,24 @@ export default function App() {
   const [resultsUpdatedAt, setResultsUpdatedAt] = useState(null)
   const [usingPrevious, setUsingPrevious] = useState(false)
   useEffect(() => writeStored('filters', filters), [filters])
-  const { favourites, recent, toggleFavourite, saveFavourite, removeFavourite, recordWinner, clearRecent } = usePlaceLibrary()
+  // Signed-in person's lists live in Supabase (see hooks/useAccount.js).
+  // Signed out, they're empty and saving asks people to sign in first.
+  const account = useAccount()
+  const { favourites, recent, saved_cafes: savedCafes, removed } = account.lists
+  const [signInReason, setSignInReason] = useState(null)
+  /** Runs `action` for a signed-in person; otherwise shows the sign-in prompt. */
+  function whenSignedIn(reason, action) {
+    if (account.store) return action(account.store)
+    setSignInReason(reason)
+    return undefined
+  }
+  const toggleFavourite = (place) => whenSignedIn('Sign in to save favourites.', (store) => store.toggleFavourite(place))
+  const clearRecent = () => account.store?.clearRecent()
+  const restorePlace = (id) => account.store?.restorePlace(id)
+  const removeCafe = (id) => account.store?.removeCafe(id)
+  const addCafes = (entries) => whenSignedIn('Sign in to save your cafes.', (store) => store.addCafes(entries)) ?? 0
+  // Quiet when signed out: a spin or a swipe shouldn't pop up a sign-in box.
+  const recordWinner = (place) => account.store?.recordWinner(place)
   const [likedRestaurants, setLikedRestaurants] = useState(() => validPlaces(readStored('current-picks', [])))
   useEffect(() => writeStored('current-picks', likedRestaurants), [likedRestaurants])
   // Which card the swipe screen is on. Kept HERE (not in SwipeScreen) so it
@@ -61,10 +77,6 @@ export default function App() {
   // Every search gets a number. If you press Cancel (or search again), the old
   // search's answer is ignored when it finally arrives.
   const searchIdRef = useRef(0)
-
-  // Personal lists stay on this device.
-  const { cafes: savedCafes, addCafes, removeCafe } = useSavedCafes()
-  const { removed, removePlace, restorePlace } = useRemovedPlaces()
 
   const [excludedRecentIds, setExcludedRecentIds] = useState([])
   const recentIds = new Set(excludedRecentIds)
@@ -174,7 +186,7 @@ export default function App() {
   function handleLike(restaurant) {
     // addLike ignores places that are already liked (safety net against duplicates).
     setLikedRestaurants((prev) => addLike(prev, restaurant))
-    saveFavourite(restaurant)
+    account.store?.saveFavourite(restaurant) // signed out: it's still one of your picks
   }
 
   /** A card was swiped: remember it (for undo) and show the next one. */
@@ -192,7 +204,7 @@ export default function App() {
     setSwipeIndex(undo.index)
     if (undo.entry.liked) {
       setLikedRestaurants((prev) => prev.filter((r) => r.id !== undo.entry.id))
-      if (undo.entry.wasFavourite === false) removeFavourite(undo.entry.id)
+      if (undo.entry.wasFavourite === false) account.store?.removeFavourite(undo.entry.id)
     }
   }
 
@@ -201,7 +213,11 @@ export default function App() {
   }
 
   function handleRemovePlace(restaurant) {
-    removePlace(restaurant)
+    if (!account.store) {
+      setSignInReason('Sign in to hide closed places.')
+      return false
+    }
+    account.store.removePlace(restaurant)
     handleRemovePick(restaurant) // a closed place can't be one of your picks either
     // ...or on the wheel
     setWheel((prev) => ({ ...prev, places: prev.places.filter((r) => r.id !== restaurant.id) }))
@@ -209,7 +225,7 @@ export default function App() {
 
   /** "Closed down?" on the result screen: remove it and go back to choose again. */
   function handleRemoveChosen() {
-    handleRemovePlace(chosenRestaurant)
+    if (handleRemovePlace(chosenRestaurant) === false) return
     setChosenRestaurant(null)
     setScreen(resultBackTo)
   }
@@ -371,6 +387,10 @@ export default function App() {
           <p className="text-sm font-bold text-plum/45">Can't decide what to eat? We got you 💕</p>
         </header>
 
+        <AccountBar account={account} />
+        {account.error && <AccountError message={account.error} onDismiss={account.dismissError} />}
+        {signInReason && <SignInPrompt reason={signInReason} account={account} onClose={() => setSignInReason(null)} />}
+
         {showTabs && (
           <nav className="grid grid-cols-3 gap-1 rounded-full bg-white/80 p-1 shadow-sm ring-1 ring-candy-pink-soft">
             {[
@@ -415,6 +435,10 @@ export default function App() {
             className="font-bold text-plum/50 hover:text-candy-pink"
           >
             Geoapify
+          </a>
+          {' · '}
+          <a href="/privacy.html" className="font-bold text-plum/50 hover:text-candy-pink">
+            Privacy
           </a>
         </footer>
       </main>

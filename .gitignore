@@ -21,3 +21,6 @@ playwright-report/
 test-results/
 .vercel
 .env*
+
+# Supabase CLI working files
+supabase/.temp

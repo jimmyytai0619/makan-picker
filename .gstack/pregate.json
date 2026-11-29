@@ -113,7 +113,11 @@
     ],
     "README.md": [
       "api/envDocs.test.js"
-    ]
+    ],
+    "supabase/config.toml": [],
+    "supabase/migrations/20261130000000_user_places.sql": [],
+    "supabase/tests/rls_user_places.sql": [],
+    "public/privacy.html": []
   },
   "empty_lanes": [],
   "selection": {},

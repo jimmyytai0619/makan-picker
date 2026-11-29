@@ -28,7 +28,7 @@
 - **Useful cards:** distance, address (or nearest road), cuisine, scheduled open / closed (Malaysia time), an exact coordinate pin plus a separate review search in Google Maps
 - **Go there:** one tap opens directions in Google Maps or Waze
 - **My Cafes:** paste cafes you saved on Instagram / Xiaohongshu and swipe or spin them too
-- **Personal hiding:** hide a place on this device, with a *Hidden places* page to restore it
+- **Personal hiding:** hide a closed place for yourself only, with a *Hidden places* page to restore it
 - **Remembered settings:** your last area, distance, craving and play style are ready next time; GPS is requested only when you tap it
 - **Search recovery:** retry failed searches or reopen the last successful nearby results, labelled with their save time
 - **Favourites and recent winners:** swipe right or save a favourite to keep places in the Library, revisit your last 20 different wheel winners, or exclude them from a new search
@@ -49,7 +49,7 @@ flowchart LR
 - **Why a server in the middle?** Overpass rejects browser requests from the live site, but accepts server ones. The
   function also checks every input, tries a backup mirror when the main server is busy, and lets Vercel's CDN
   cache answers for a day, so repeat searches are instant.
-- **Personal lists** live in browser storage on this device. Hiding and restoring places never changes anyone else's results. Storage failures do not stop the current session. The old shared-removals server endpoint remains as legacy code.
+- **Accounts:** "Sign in with Google" (Supabase Auth). Favourites, saved cafes, hidden places and recent winners are stored in the person's account (`user_places` table), so they follow them to any device. Row Level Security means each person can only read and change their own rows. Signed out, everything still works except saving. Lists kept on a phone before accounts existed are copied into the account at the first sign-in.
 - **The roulette is honest:** the winner is picked first, then the exact rotation is calculated so the wheel stops on it.
   Tests check every wheel size from 1 to 25 and every pocket.
 
@@ -61,8 +61,8 @@ flowchart LR
 | Geoapify as the last backup | In Nov 2026 all three free Overpass servers failed at once; Geoapify serves the same OSM data (same place ids) | Needs a free API key (`GEOAPIFY_API_KEY` in Vercel); free plan is 3,000 credits/day and asks for a "Powered by Geoapify" credit |
 | Keep-alive job for Supabase | The free plan pauses a quiet database after ~1 week | A GitHub Actions run every 3 days (`.github/workflows/keep-supabase-awake.yml`) |
 | Own `/api/places` server function | Overpass blocks the live site's browser requests | A little more code, but also caching and a fallback |
-| Personal hidden places in `localStorage` | One user cannot hide places for everyone | Each device has its own list |
-| My Cafes in `localStorage` | No accounts needed | Each device has its own list |
+| Lists in Supabase, per Google account | Lists follow you to any device; nothing personal is kept on the phone | Saving needs a sign-in; privacy page at `/privacy.html` |
+| Hidden places are per person | One user cannot hide places for everyone (the Sep 2026 shared list could) | Each person hides closed places for themselves |
 
 ## Tech
 
@@ -91,12 +91,14 @@ Personal preferences, hidden places, favourites and recent winners work without 
 
 ## Environment variables
 
-Set in Vercel → Settings → Environment Variables (Production and Preview). Nothing is required to run locally.
+Set in Vercel → Settings → Environment Variables (Production and Preview). Run `vercel env pull .env.development.local` to use them with `npm run dev`; without them the app runs with no accounts.
 
 | Name | Used by | What it does |
 |---|---|---|
 | `GEOAPIFY_API_KEY` | `api/places.js` | Optional. Turns on the Geoapify backup when every free Overpass server fails. Free plan, no card. |
-| `SUPABASE_URL` (or `VITE_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_URL`) | `api/_removedStore.js` | Supabase project address for the legacy `/api/removed` list. |
+| `VITE_SUPABASE_URL` | `src/services/supabase.js` (and `api/_removedStore.js`) | Supabase project address. Needed for sign-in and saved lists. |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | `src/services/supabase.js` | Supabase's public browser key (`sb_publishable_…`). Safe to expose: Row Level Security protects each person's rows. |
+| `SUPABASE_URL` (or `NEXT_PUBLIC_SUPABASE_URL`) | `api/_removedStore.js` | Supabase address for the legacy `/api/removed` list. |
 | `SUPABASE_SECRET_KEY` (or the older `SUPABASE_SERVICE_ROLE_KEY`) | `api/_removedStore.js` | Server-only Supabase key. Never sent to the browser. |
 | `VERCEL` | `api/_removedStore.js` | Set by Vercel automatically; tells the server it is running on Vercel. |
 
