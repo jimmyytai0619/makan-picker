@@ -57,8 +57,14 @@ the tests, the known problems, and what comes next.
       │ asks
       ▼
 ┌──────────────────────────────┐
-│ Overpass (OSM place search)  │  main: overpass-api.de
-│ free, shared by the world    │  backup: maps.mail.ru
+│ Overpass (OSM place search)  │  3 free mirrors, tried in order
+│ free, shared by the world    │  (see OVERPASS_SERVERS in api/places.js)
+└─────┬────────────────────────┘
+      │ all failed?
+      ▼
+┌──────────────────────────────┐
+│ Geoapify (same OSM data)     │  only if GEOAPIFY_API_KEY is set
+│ free plan, 3,000 credits/day │  in Vercel
 └──────────────────────────────┘
 ```
 
@@ -163,7 +169,7 @@ to test. And if we ever switch from OpenStreetMap to Google, only `services/osm.
 
 | File | Lines | Job |
 |---|---|---|
-| `api/places.js` | 167 | Our **serverless function** at `/api/places`: checks input, asks Overpass, falls back to a mirror, trims, caches |
+| `api/places.js` | 167 | Our **serverless function** at `/api/places`: checks input, asks Overpass, falls back to the other mirrors and then Geoapify, trims, caches |
 | `vercel.json` | 8 | Gives that function up to 30 seconds |
 | `vite.config.js` | 24 | Vite + React + Tailwind, and runs `api/places.js` during `npm run dev` too |
 

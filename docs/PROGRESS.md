@@ -298,7 +298,9 @@ VS Code tip: the current branch name is shown in the **bottom-left corner**.
 |---|---|---|
 | OpenStreetMap, not Google Places | Free, no API key | No ratings / photos / prices |
 | My own `/api/places` server | Overpass blocks my live site's browser requests | A bit more code |
-| Backup mirror (mail.ru, run by VK) | Keeps search working if the main server fails | Another free public server |
+| Backup mirrors (kumi.systems, private.coffee) | Keeps search working if the main server fails | More free public servers |
+| Geoapify as the last backup (Nov 2026) | All 3 free servers failed at once; Geoapify serves the same OSM data with the same ids | Free API key needed (`GEOAPIFY_API_KEY`), 3,000 credits/day, must show "Powered by Geoapify" |
+| Keep-alive job for Supabase (Nov 2026) | Free Supabase pauses a database after ~1 week of no activity | Runs every 3 days on GitHub Actions; GitHub turns schedules off after 60 days with no commits |
 | localStorage for My Cafes | No backend needed | Each device has its own list |
 | Lazy-load `opening_hours` | Keeps the app small | Tiny delay on the first search |
 
@@ -310,7 +312,7 @@ VS Code tip: the current branch name is shown in the **bottom-left corner**.
 - Only ~18% of places have opening hours
 - My Cafes list doesn't sync between phone and Mac
 - Distance is a straight line, not driving distance
-- Free public servers can be slow or busy
+- Free public servers can be slow or busy (Geoapify is the backup, but its free plan is limited to 3,000 credits a day)
 - Saved names shorter than 4 letters never match (this affects some Chinese names from XHS)
 
 ---

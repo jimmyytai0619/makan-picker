@@ -5,7 +5,9 @@
 // site (HTTP 406), but accepts requests sent by a server. So the app now asks
 // THIS function, and this function asks Overpass. Bonus:
 //   - we identify our app politely with a User-Agent (OSM asks for this)
-//   - if the main server fails, we automatically try a backup mirror
+//   - if the main server fails, we automatically try the backup mirrors, and
+//     if they ALL fail, Geoapify (a company serving the same OpenStreetMap
+//     data; only when GEOAPIFY_API_KEY is set — see below)
 //   - Vercel's CDN caches answers, so repeat searches are instant and we
 //     send fewer requests to the free servers
 //
@@ -33,7 +35,7 @@ const GEOAPIFY_URL = 'https://api.geoapify.com/v2/places'
 const GEOAPIFY_TIMEOUT_MS = 8000
 const GEOAPIFY_LIMIT = 500 // the most one request may return
 // Our place type -> Geoapify's category name for it.
-const GEOAPIFY_CATEGORIES = {
+export const GEOAPIFY_CATEGORIES = {
   restaurant: 'catering.restaurant',
   cafe: 'catering.cafe',
   coffee_shop: 'catering.cafe.coffee_shop',
@@ -56,7 +58,7 @@ export const maxDuration = 30
 
 // Only these words can ever go into an Overpass query. Each one lives under a
 // different OSM tag: restaurants are `amenity=…`, bakeries are `shop=…`.
-const PLACE_TYPES = {
+export const PLACE_TYPES = {
   restaurant: 'amenity',
   cafe: 'amenity',
   // `coffee_shop` is not as consistently used as `cafe`, but it is present
@@ -211,6 +213,8 @@ export async function fetchFromGeoapify({ lat, lng, radiusKm, types }, apiKey, t
 export function geoapifyToElement(feature, types) {
   const props = feature?.properties ?? {}
   const raw = props.datasource?.raw ?? {}
+  // Same rule as the Overpass query: hide venues OSM marks as closed down.
+  if (raw.disused === 'yes' || raw.abandoned === 'yes') return null
   const type = OSM_TYPES[raw.osm_type]
   const id = Number(raw.osm_id)
   if (!type || !Number.isSafeInteger(id) || id <= 0) return null // not from OSM: no stable id
@@ -252,7 +256,9 @@ export async function findPlaces(params, apiKey = process.env.GEOAPIFY_API_KEY) 
     try {
       return await fetchFromGeoapify(params, apiKey)
     } catch (backupError) {
-      throw new Error(`${overpassError.message} || ${backupError.message}`)
+      const error = new Error(`${overpassError.message} || ${backupError.message}`)
+      error.backupTried = true // every source failed: asking again right away won't help
+      throw error
     }
   }
 }
@@ -313,7 +319,12 @@ export default async function handler(req, res) {
       res,
       502,
       { error: 'The free map servers are busy right now. Please try again in a minute.' },
-      { 'Cache-Control': 'no-store' }, // never cache a failure
+      {
+        'Cache-Control': 'no-store', // never cache a failure
+        // Tells the app not to retry at once: a retry would wait another ~26 s
+        // for the same failures and spend Geoapify credits again.
+        ...(err.backupTried ? { 'X-Backup-Tried': 'yes' } : {}),
+      },
     )
   }
 }

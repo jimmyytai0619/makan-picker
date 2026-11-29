@@ -57,7 +57,9 @@ flowchart LR
 
 | Decision | Why | Trade-off |
 |---|---|---|
-| OpenStreetMap, not Google Places | Free, no API key or credit card | No ratings or photos; the map rarely knows when a place closes (hence the shared removed list) |
+| OpenStreetMap, not Google Places | Free, no credit card | No ratings or photos; the map rarely knows when a place closes (hence the shared removed list) |
+| Geoapify as the last backup | In Nov 2026 all three free Overpass servers failed at once; Geoapify serves the same OSM data (same place ids) | Needs a free API key (`GEOAPIFY_API_KEY` in Vercel); free plan is 3,000 credits/day and asks for a "Powered by Geoapify" credit |
+| Keep-alive job for Supabase | The free plan pauses a quiet database after ~1 week | A GitHub Actions run every 3 days (`.github/workflows/keep-supabase-awake.yml`) |
 | Own `/api/places` server function | Overpass blocks the live site's browser requests | A little more code, but also caching and a fallback |
 | Personal hidden places in `localStorage` | One user cannot hide places for everyone | Each device has its own list |
 | My Cafes in `localStorage` | No accounts needed | Each device has its own list |
@@ -65,7 +67,7 @@ flowchart LR
 ## Tech
 
 React 19 · Vite · Tailwind CSS v4 · Vercel (hosting + serverless functions) · Supabase (Postgres) ·
-OpenStreetMap (Nominatim + Overpass) · Vitest · GitHub Actions
+OpenStreetMap (Nominatim + Overpass, Geoapify as backup) · Vitest · GitHub Actions
 
 ## Engineering highlights
 

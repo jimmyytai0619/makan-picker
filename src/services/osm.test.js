@@ -48,6 +48,15 @@ describe('searchNearbyPlaces retry', () => {
     expect(fetch).toHaveBeenCalledTimes(2) // one retry only, never an endless loop
   })
 
+  it('does NOT retry when the server already tried the backup too', async () => {
+    const busy = { ...answer(502, { error: 'The free map servers are busy right now. Please try again in a minute.' }), headers: new Headers({ 'X-Backup-Tried': 'yes' }) }
+    const fetch = vi.fn().mockResolvedValue(busy)
+    vi.stubGlobal('fetch', fetch)
+
+    await expect(search()).rejects.toThrow('The free map servers are busy')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('does NOT retry a real mistake like bad input (400)', async () => {
     const fetch = vi.fn().mockResolvedValue(answer(400, { error: 'lat must be a number between -90 and 90' }))
     vi.stubGlobal('fetch', fetch)
