@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildQuery, fetchFromOverpass, findPlaces, geoapifyToElement, parseParams } from './places'
+import handler, { GEOAPIFY_CATEGORIES, PLACE_TYPES, buildQuery, fetchFromOverpass, findPlaces, geoapifyToElement, parseParams } from './places'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+const searchParams = (types = 'cafe') => parseParams(new URLSearchParams({ lat: '3.139', lng: '101.687', radiusKm: '1', types }))
 
 describe('places query', () => {
   it('includes the extended food categories and excludes explicitly closed venues', () => {
@@ -54,8 +59,7 @@ describe('places query', () => {
     })
     vi.stubGlobal('fetch', fetch)
 
-    const params = parseParams(new URLSearchParams({ lat: '3.139', lng: '101.687', radiusKm: '1', types: 'cafe' }))
-    const result = await findPlaces(params, 'test-key')
+    const result = await findPlaces(searchParams(), 'test-key')
     expect(result.server).toBe('api.geoapify.com')
     expect(result.elements).toEqual([{
       type: 'node', id: 123, lat: 3.1391, lon: 101.6869,
@@ -69,8 +73,7 @@ describe('places query', () => {
   it('does not call the backup when no Geoapify key is set', async () => {
     const fetch = vi.fn(async () => ({ ok: false, status: 406 }))
     vi.stubGlobal('fetch', fetch)
-    const params = parseParams(new URLSearchParams({ lat: '3.139', lng: '101.687', radiusKm: '1', types: 'cafe' }))
-    await expect(findPlaces(params, '')).rejects.toThrow('All Overpass servers failed')
+    await expect(findPlaces(searchParams(), '')).rejects.toThrow('All Overpass servers failed')
     expect(fetch.mock.calls.every(([url]) => !String(url).includes('geoapify'))).toBe(true)
   })
 
@@ -84,5 +87,39 @@ describe('places query', () => {
     }, ['restaurant', 'bakery'])).toEqual({
       type: 'way', id: 77, lat: 3, lon: 101, tags: { name: 'Roti Shop', 'addr:street': 'Jalan Ampang', shop: 'bakery' },
     })
+  })
+
+  it('has a Geoapify category for every place type, so no type is ever sent as "undefined"', () => {
+    expect(Object.keys(GEOAPIFY_CATEGORIES).sort()).toEqual(Object.keys(PLACE_TYPES).sort())
+  })
+
+  it('hides Geoapify places that OSM marks as closed, like the Overpass query does', () => {
+    const closed = (tag) => ({
+      properties: { name: 'Old Kopitiam', lat: 3, lon: 101, datasource: { raw: { osm_id: 5, osm_type: 'n', amenity: 'cafe', [tag]: 'yes' } } },
+    })
+    expect(geoapifyToElement(closed('disused'), ['cafe'])).toBeNull()
+    expect(geoapifyToElement(closed('abandoned'), ['cafe'])).toBeNull()
+  })
+
+  it('tells the app not to retry when every source, including the backup, failed', async () => {
+    vi.stubEnv('GEOAPIFY_API_KEY', 'test-key')
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503 })))
+    const headers = {}
+    const res = { setHeader: (name, value) => { headers[name] = value }, end: vi.fn() }
+
+    await handler({ method: 'GET', url: '/api/places?lat=3.139&lng=101.687&radiusKm=1&types=cafe' }, res)
+    expect(res.statusCode).toBe(502)
+    expect(headers['X-Backup-Tried']).toBe('yes')
+  })
+
+  it('still lets the app retry when no backup is set up', async () => {
+    vi.stubEnv('GEOAPIFY_API_KEY', '')
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503 })))
+    const headers = {}
+    const res = { setHeader: (name, value) => { headers[name] = value }, end: vi.fn() }
+
+    await handler({ method: 'GET', url: '/api/places?lat=3.139&lng=101.687&radiusKm=1&types=cafe' }, res)
+    expect(res.statusCode).toBe(502)
+    expect(headers).not.toHaveProperty('X-Backup-Tried')
   })
 })

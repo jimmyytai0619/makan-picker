@@ -227,7 +227,10 @@ export async function searchNearbyPlaces({ center, radiusKm, placeTypes }) {
   }
 
   let response = await fetchPlaces(url)
-  if (BUSY_STATUSES.includes(response.status)) {
+  // X-Backup-Tried: our server already tried every map source, including the
+  // Geoapify backup, so an instant retry would only fail the same way, slowly.
+  const backupTried = response.headers?.get?.('X-Backup-Tried') === 'yes'
+  if (BUSY_STATUSES.includes(response.status) && !backupTried) {
     // Busy: wait a moment and try ONE more time (never an endless loop).
     await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS))
     response = await fetchPlaces(url)
