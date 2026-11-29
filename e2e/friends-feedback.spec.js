@@ -16,7 +16,7 @@ async function selectLocation(page) {
   await page.getByRole('slider').fill('1')
 }
 
-test('start swipe, enforce 1 km, save and revisit the same map pin after reload', async ({ page }) => {
+test('start swipe, enforce 1 km, keep picks after reload, and ask to sign in before saving', async ({ page }) => {
   await mockMap(page)
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Start swiping 💘' })).toBeDisabled()
@@ -33,13 +33,20 @@ test('start swipe, enforce 1 km, save and revisit the same map pin after reload'
   await expect(page.getByRole('heading', { name: 'Damansara Cafe' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Like', exact: true }).click()
   await expect(page.getByText('2 / 2')).toBeVisible()
-  await expect(page.getByRole('button', { name: '⭐ Library (1)' })).toBeVisible()
+
+  // Signed out: liking keeps it as a pick, but nothing is saved to favourites,
+  // and asking to save shows the sign-in box instead.
+  await expect(page.getByRole('button', { name: '⭐ Library', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: '☆ Save favourite in Library' }).click()
+  await expect(page.getByRole('dialog', { name: 'Sign in to save' })).toBeVisible()
+  await page.getByRole('button', { name: 'Not now' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // Picks are kept on the phone, so they survive a reload and open the same map pin.
   await page.getByRole('button', { name: '← Filters' }).click()
-  await page.getByRole('button', { name: '⭐ Library', exact: true }).click()
-  await expect(page.getByRole('button', { name: /Faber Cafe.*View place/ })).toBeVisible()
   await page.reload()
-  await page.getByRole('button', { name: '⭐ Library', exact: true }).click()
-  await page.getByRole('button', { name: /Faber Cafe.*View place/ }).click()
+  await page.getByRole('button', { name: '💖 Reopen my 1 picks' }).click()
+  await page.getByRole('button', { name: /^(?!Remove).*Faber Cafe/ }).click()
   await expect(page.getByRole('link', { name: '📍 Exact map pin' })).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=3.1016%2C101.6852')
   await expect(page.getByRole('link', { name: '🗺️ Google Maps' })).toHaveAttribute('href', /destination=3.1016,101.6852/)
 })

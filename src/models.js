@@ -48,7 +48,7 @@
 
 /**
  * A cafe the user saved (e.g. copied from Instagram or Xiaohongshu).
- * Stored in the browser's localStorage.
+ * Stored in the signed-in person's Supabase account (src/services/userLists.js).
  *
  * @typedef {Object} SavedCafe
  * @property {string} id

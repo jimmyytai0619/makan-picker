@@ -7,7 +7,8 @@
 - **Supabase:** project `makan-picker`, ref `dsglmibryexsyjdyalfi`, in the owner's own org. Keys are set by hand in Vercel; never reconnect the Vercel Supabase integration (removing it deleted the old database in Nov 2026).
   - Read status from `supabase projects list`. Its REST URL answers 401 even when the project is dead.
   - `supabase login` needs a TTY: ask the owner to run it in Terminal.
-- **The app does not call Supabase.** Hidden places live in each phone's localStorage. `/api/removed` is a legacy endpoint, kept awake by `.github/workflows/keep-supabase-awake.yml`.
+- **Accounts:** Google sign-in via Supabase Auth; each person's favourites, saved cafes, hidden places and recent winners are rows in `user_places`, read and written from the browser (`src/services/userLists.js`) and protected by Row Level Security. Schema: `supabase/migrations/`; security test: `supabase/tests/rls_user_places.sql`; auth URLs: `supabase/config.toml` (`supabase config push`). Nothing personal is stored on the phone (owner's requirement).
+- `supabase db query --remote=<ref>` and `supabase config push` need `--yes` for writes; ask the owner first.
 
 ## Map search
 `api/places.js` tries 3 free Overpass mirrors, then Geoapify (`GEOAPIFY_API_KEY`, free plan, 3,000 credits/day, 1 + 1 per 20 places). Overpass is often down: before blaming the code, run one query against each mirror with curl. A new place type needs an entry in both `PLACE_TYPES` and `GEOAPIFY_CATEGORIES` (a test enforces it).

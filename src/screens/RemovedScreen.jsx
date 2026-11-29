@@ -23,7 +23,7 @@ export default function RemovedScreen({ removed, onRestore, onBack }) {
       <div className="text-center">
         <h2 className="text-2xl font-black text-plum">Hidden places 🗑️</h2>
         <p className="text-sm text-plum/60">
-          Hidden only on this device. Restore a place whenever you want.
+          Hidden only for you, on any device you sign in on. Restore a place whenever you want.
         </p>
       </div>
 

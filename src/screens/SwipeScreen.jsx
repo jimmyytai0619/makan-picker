@@ -225,7 +225,7 @@ export default function SwipeScreen({
           disabled={exit !== null}
           className="self-center rounded-full bg-white/80 px-3 py-1.5 text-xs font-extrabold text-plum/50 ring-1 ring-candy-pink-soft transition hover:text-candy-pink active:scale-95 disabled:opacity-40"
         >
-          🚫 Hide on this device
+          🚫 Hide for me
         </button>
       )}
     </div>

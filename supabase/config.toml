@@ -1,0 +1,13 @@
+# Only the Supabase settings this repo manages. Anything not listed here is
+# left as it is in the dashboard. Apply with:
+#   supabase config push --remote=dsglmibryexsyjdyalfi
+project_id = "makan-picker"
+
+[auth]
+# Where "Sign in with Google" sends people back to.
+site_url = "https://makan-picker.vercel.app"
+additional_redirect_urls = [
+  "https://makan-picker.vercel.app/**",
+  "https://*-jimmyytai0619s-projects.vercel.app/**", # Vercel preview builds
+  "http://localhost:5173/**",                          # npm run dev
+]
