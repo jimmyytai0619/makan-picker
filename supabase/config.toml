@@ -5,9 +5,10 @@ project_id = "makan-picker"
 
 [auth]
 # Where "Sign in with Google" sends people back to.
-site_url = "https://makan-picker.vercel.app"
+site_url = "https://eh-makan-apa.vercel.app"
 additional_redirect_urls = [
-  "https://makan-picker.vercel.app/**",
+  "https://eh-makan-apa.vercel.app/**",
+  "https://makan-picker.vercel.app/**",                # old address, still works
   "https://*-jimmyytai0619s-projects.vercel.app/**", # Vercel preview builds
   "http://localhost:5173/**",                          # npm run dev
 ]

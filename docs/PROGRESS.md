@@ -2,7 +2,7 @@
 *90% AI 10%Manual*
 My notes on everything built so far, what each step did, and what I learned.
 
-- **Live app:** https://makan-picker.vercel.app
+- **Live app:** https://eh-makan-apa.vercel.app (old address makan-picker.vercel.app still works)
 - **GitHub:** https://github.com/jimmyytai0619/makan-picker
 - **Stack:** React + Vite + Tailwind CSS · OpenStreetMap data · Vercel hosting
 

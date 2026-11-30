@@ -24,7 +24,7 @@ jobs:
     steps:
       - name: Ask the app for the removed list
         run: |
-          body=$(curl -sS --fail-with-body --retry 3 --retry-delay 20 -m 30 https://makan-picker.vercel.app/api/removed)
+          body=$(curl -sS --fail-with-body --retry 3 --retry-delay 20 -m 30 https://eh-makan-apa.vercel.app/api/removed)
           echo "$body"
           # "shared":true means the app really reached Supabase.
           echo "$body" | grep -q '"shared":true'
@@ -33,7 +33,7 @@ jobs:
         run: |
           # "check=<time>" makes the URL new each run, so Vercel's saved copy
           # of an old answer can't hide an outage.
-          url="https://makan-picker.vercel.app/api/places?lat=3.1579&lng=101.7116&radiusKm=0.5&types=cafe&check=$(date +%s)"
+          url="https://eh-makan-apa.vercel.app/api/places?lat=3.1579&lng=101.7116&radiusKm=0.5&types=cafe&check=$(date +%s)"
           curl -sS --fail-with-body -m 45 -D headers.txt -o body.json "$url"
           grep -i '^x-data-source' headers.txt || true
           count=$(python3 -c "import json; print(len(json.load(open('body.json'))['elements']))")

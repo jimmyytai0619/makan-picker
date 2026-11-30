@@ -23,7 +23,7 @@ const OVERPASS_SERVERS = [
   'https://overpass-api.de/api/interpreter',
 ]
 
-const USER_AGENT = 'MakanPicker/0.1 (+https://makan-picker.vercel.app)'
+const USER_AGENT = 'MakanPicker/0.1 (+https://eh-makan-apa.vercel.app)'
 // 3 free servers × 6 s, plus the Geoapify backup (8 s), stays under 30 s.
 const TIMEOUT_PER_SERVER_MS = 6000
 

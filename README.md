@@ -3,9 +3,9 @@
 **Can't decide what to eat? Swipe or spin nearby food spots in Malaysia.**
 
 [![Tests](https://github.com/jimmyytai0619/makan-picker/actions/workflows/ci.yml/badge.svg)](https://github.com/jimmyytai0619/makan-picker/actions/workflows/ci.yml)
-[![Live app](https://img.shields.io/badge/live-makan--picker.vercel.app-ff6f9c)](https://makan-picker.vercel.app)
+[![Live app](https://img.shields.io/badge/live-eh--makan--apa.vercel.app-ff6f9c)](https://eh-makan-apa.vercel.app)
 
-👉 **Try it:** https://makan-picker.vercel.app (made for phones, works on laptops too)
+👉 **Try it:** https://eh-makan-apa.vercel.app (made for phones, works on laptops too)
 
 <table>
   <tr>

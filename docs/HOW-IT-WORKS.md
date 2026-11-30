@@ -6,7 +6,7 @@ the tests, the known problems, and what comes next.
 
 > Tip: in VS Code press `Cmd+Shift+V` to read this file formatted.
 
-- **Live app:** https://makan-picker.vercel.app
+- **Live app:** https://eh-makan-apa.vercel.app
 - **Code:** https://github.com/jimmyytai0619/makan-picker
 - **State of `main` when this was written:** `73889ec` · 31 code files · **33 tests passing** · 7 merged Pull Requests
 
