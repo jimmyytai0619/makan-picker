@@ -1,7 +1,7 @@
 # makan-picker
 
 ## Hosting and data access
-- **Vercel:** use the `vercel` CLI. The repo is linked (`.vercel/`, team `jimmyytai0619s-projects`) and logged in. The claude.ai Vercel connector answers 403 for this team even after approval.
+- **Vercel:** use the `vercel` CLI. The live address is `eh-makan-apa.vercel.app`; the old `makan-picker.vercel.app` still serves the same app (the Vercel project is still named `makan-picker`). The repo is linked (`.vercel/`, team `jimmyytai0619s-projects`) and logged in. The claude.ai Vercel connector answers 403 for this team even after approval.
   - Runtime logs keep only 30 min (Hobby plan): reproduce the request, then `vercel logs --environment production --query '<text>'`.
   - Preview URLs are behind Vercel login: test them with `vercel curl <url>/<path> --yes`.
 - **Supabase:** project `makan-picker`, ref `dsglmibryexsyjdyalfi`, in the owner's own org. Keys are set by hand in Vercel; never reconnect the Vercel Supabase integration (removing it deleted the old database in Nov 2026).
