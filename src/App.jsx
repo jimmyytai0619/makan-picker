@@ -55,7 +55,8 @@ export default function App() {
   const clearRecent = () => account.store?.clearRecent()
   const restorePlace = (id) => account.store?.restorePlace(id)
   const removeCafe = (id) => account.store?.removeCafe(id)
-  const addCafes = (entries) => whenSignedIn('Sign in to save your cafes.', (store) => store.addCafes(entries)) ?? 0
+  // Resolves to how many were saved, or null if nothing happened (signed out or the save failed).
+  const addCafes = async (entries) => (await whenSignedIn('Sign in to save your cafes.', (store) => store.addCafes(entries))) ?? null
   // Quiet when signed out: a spin or a swipe shouldn't pop up a sign-in box.
   const recordWinner = (place) => account.store?.recordWinner(place)
   const [likedRestaurants, setLikedRestaurants] = useState(() => validPlaces(readStored('current-picks', [])))
@@ -213,11 +214,8 @@ export default function App() {
   }
 
   function handleRemovePlace(restaurant) {
-    if (!account.store) {
-      setSignInReason('Sign in to hide closed places.')
-      return false
-    }
-    account.store.removePlace(restaurant)
+    const hidden = whenSignedIn('Sign in to hide closed places.', (store) => store.removePlace(restaurant))
+    if (!hidden) return false
     handleRemovePick(restaurant) // a closed place can't be one of your picks either
     // ...or on the wheel
     setWheel((prev) => ({ ...prev, places: prev.places.filter((r) => r.id !== restaurant.id) }))

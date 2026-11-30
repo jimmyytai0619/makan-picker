@@ -1,8 +1,8 @@
 // Talks to our /api/removed endpoint: reports of places that have closed down.
 //
-// Hiding a place happens on the phone (see hooks/useRemovedPlaces.js). These
-// reports only tell the owner of the app which places people say are closed —
-// they never change what anyone else sees.
+// LEGACY: nothing in the app calls this any more. Hiding a place is saved in
+// the person's own account (services/userLists.js). These reports only told
+// the owner which places people said were closed.
 
 const REMOVED_API_URL = '/api/removed' // same website, so no CORS problems
 

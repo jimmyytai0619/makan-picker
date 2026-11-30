@@ -40,10 +40,16 @@ export function useAccount() {
     setLoading(true)
     store
       .importFromPhone()
+      // A failed move keeps the old lists on the phone for next time, and the
+      // account's lists still load.
+      .catch((err) => { if (!cancelled) setError(`Couldn't move the lists saved on this phone into your account yet; they're kept for next time. (${err.message})`) })
       .then(() => store.load())
       .catch((err) => { if (!cancelled) setError(`Couldn't load your lists. Please refresh the page. (${err.message})`) })
       .finally(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+      store.dispose() // signed out or switched account: ignore this store's late answers
+    }
   }, [store])
 
   function signIn() {

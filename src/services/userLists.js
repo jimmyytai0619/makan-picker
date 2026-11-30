@@ -5,32 +5,57 @@
 //   recent       their last 20 spin winners ("avoid my recent winners")
 //
 // Plain JavaScript (no React), so the tests can run it against a fake database.
-// Every change shows on screen at once, then saves. If the save fails, the
-// list goes back to how it was and onError explains what happened.
+//
+// How a change works: it shows on screen at once, then saves. Saves run ONE AT
+// A TIME, in the order they were made, so two quick taps can't arrive in the
+// wrong order. If a save fails, the lists are reloaded from Supabase (the
+// source of truth) and onError explains what happened.
 
 import { rememberWinner } from '../utils/preferences'
 import { withEntry, withoutId } from '../utils/removedList'
 import { newSavedCafes } from '../utils/savedCafes'
 
 const TABLE = 'user_places'
-export const LIST_NAMES = ['favourites', 'saved_cafes', 'removed', 'recent']
+
+/** The four list names: the same words as the `list` check in the database migration. */
+export const LIST = {
+  favourites: 'favourites',
+  savedCafes: 'saved_cafes',
+  removed: 'removed',
+  recent: 'recent',
+}
+export const LIST_NAMES = Object.values(LIST)
+
 const RECENT_LIMIT = 20
+// The database's own rules (supabase/migrations/…_user_places.sql). Items
+// that break them are skipped when moving old phone lists, instead of making
+// the whole move fail.
+const MAX_ID_LENGTH = 100
+const MAX_ITEM_BYTES = 3500 // the database allows < 4000 bytes of stored JSON
+const MAX_PER_LIST = 1000
 
 // Where the app USED to keep these lists on the phone (before accounts).
 // They are copied into the account at the first sign-in, then deleted.
 const PHONE_KEYS = {
-  favourites: 'makan-picker:favourites',
-  saved_cafes: 'makan-picker:saved-cafes',
-  removed: 'makan-picker:removed-places',
-  recent: 'makan-picker:recent-winners',
+  [LIST.favourites]: 'makan-picker:favourites',
+  [LIST.savedCafes]: 'makan-picker:saved-cafes',
+  [LIST.removed]: 'makan-picker:removed-places',
+  [LIST.recent]: 'makan-picker:recent-winners',
 }
 
 export function emptyLists() {
-  return { favourites: [], saved_cafes: [], removed: [], recent: [] }
+  return Object.fromEntries(LIST_NAMES.map((list) => [list, []]))
 }
 
 function isItem(value) {
   return value && typeof value === 'object' && typeof value.id === 'string' && typeof value.name === 'string'
+}
+
+const hasId = (items, id) => items.some((item) => item.id === id)
+
+/** True if the database will accept this item. */
+function fitsDatabase(item) {
+  return item.id.length >= 1 && item.id.length <= MAX_ID_LENGTH && new TextEncoder().encode(JSON.stringify(item)).length < MAX_ITEM_BYTES
 }
 
 /** Reads the old phone-only lists. Never throws: broken or blocked storage counts as empty. */
@@ -54,11 +79,11 @@ function forgetPhoneLists(storage = globalThis.localStorage) {
 }
 
 /** Throws a readable error when Supabase answered with one. */
-function check({ error }) {
+function throwIfError({ error }) {
   if (error) throw new Error(error.message || 'Supabase error')
 }
 
-function row(list, item) {
+function toRow(list, item) {
   return { list, item_id: item.id, data: item, updated_at: new Date().toISOString() }
 }
 
@@ -68,39 +93,53 @@ function row(list, item) {
  */
 export function createUserLists(client, { onChange, onError, storage = globalThis.localStorage }) {
   let lists = emptyLists()
-  function set(next) {
+  // After sign-out (or switching account) this store is thrown away. A save or
+  // load still finishing must not put this person's lists back on screen.
+  let disposed = false
+  let saving = Promise.resolve() // the queue: each save waits for the one before
+
+  function show(next) {
     lists = next
-    onChange(lists)
+    if (!disposed) onChange(lists)
+  }
+  function report(message) {
+    if (!disposed) onError(message)
   }
 
-  /** Show `items` for `list` now; undo that if `save` fails. */
-  async function change(list, items, save) {
-    const before = lists[list]
-    set({ ...lists, [list]: items })
-    try {
-      await save()
-      return true
-    } catch (err) {
-      set({ ...lists, [list]: before })
-      onError(`Couldn't save that change. Check your internet and try again. (${err.message})`)
-      return false
-    }
+  /** Show `items` for `list` now, and queue the save. Resolves to true if it saved. */
+  function applyChange(list, items, save) {
+    show({ ...lists, [list]: items })
+    const done = saving.then(save).then(
+      () => true,
+      async (err) => {
+        report(`Couldn't save that change. Check your internet and try again. (${err.message})`)
+        await load().catch(() => {}) // put the screen back in step with the database
+        return false
+      },
+    )
+    saving = done
+    return done
   }
 
   const upsert = async (list, items) => {
-    if (items.length > 0) check(await client.from(TABLE).upsert(items.map((item) => row(list, item))))
+    if (items.length > 0) throwIfError(await client.from(TABLE).upsert(items.map((item) => toRow(list, item))))
   }
   const remove = async (list, ids) => {
-    if (ids.length > 0) check(await client.from(TABLE).delete().eq('list', list).in('item_id', ids))
+    if (ids.length > 0) throwIfError(await client.from(TABLE).delete().eq('list', list).in('item_id', ids))
   }
 
-  /** Copies the old phone-only lists into the account once, then deletes them from the phone. */
+  /**
+   * Copies the old phone-only lists into the account once, then deletes them
+   * from the phone. Items the database would refuse are skipped.
+   * @returns {Promise<number>} how many items were copied
+   */
   async function importFromPhone() {
     const phone = readPhoneLists(storage)
-    const rows = LIST_NAMES.flatMap((list) => phone[list].map((item) => row(list, item)))
-    if (rows.length === 0) return 0
-    // ignoreDuplicates: a place already in the account keeps the account's copy.
-    check(await client.from(TABLE).upsert(rows, { ignoreDuplicates: true }))
+    const rows = LIST_NAMES.flatMap((list) => phone[list].filter(fitsDatabase).slice(0, MAX_PER_LIST).map((item) => toRow(list, item)))
+    if (rows.length > 0) {
+      // ignoreDuplicates: a place already in the account keeps the account's copy.
+      throwIfError(await client.from(TABLE).upsert(rows, { ignoreDuplicates: true }))
+    }
     forgetPhoneLists(storage)
     return rows.length
   }
@@ -108,64 +147,66 @@ export function createUserLists(client, { onChange, onError, storage = globalThi
   /** Loads all four lists, newest first. */
   async function load() {
     const result = await client.from(TABLE).select('list, data').order('updated_at', { ascending: false })
-    check(result)
+    throwIfError(result)
     const next = emptyLists()
     for (const { list, data } of result.data ?? []) {
       if (next[list] && isItem(data)) next[list].push(data)
     }
-    next.recent = next.recent.slice(0, RECENT_LIMIT)
-    set(next)
+    next[LIST.recent] = next[LIST.recent].slice(0, RECENT_LIMIT)
+    show(next)
   }
 
   return {
     get: () => lists,
+    dispose: () => { disposed = true },
     importFromPhone,
     load,
 
     toggleFavourite(place) {
-      const has = lists.favourites.some((p) => p.id === place.id)
-      return has
-        ? change('favourites', withoutId(lists.favourites, place.id), () => remove('favourites', [place.id]))
-        : change('favourites', [place, ...lists.favourites], () => upsert('favourites', [place]))
+      const { favourites } = lists
+      return hasId(favourites, place.id)
+        ? applyChange(LIST.favourites, withoutId(favourites, place.id), () => remove(LIST.favourites, [place.id]))
+        : applyChange(LIST.favourites, [place, ...favourites], () => upsert(LIST.favourites, [place]))
     },
     saveFavourite(place) {
-      if (lists.favourites.some((p) => p.id === place.id)) return Promise.resolve(true)
-      return change('favourites', [place, ...lists.favourites], () => upsert('favourites', [place]))
+      if (hasId(lists.favourites, place.id)) return Promise.resolve(true)
+      return applyChange(LIST.favourites, [place, ...lists.favourites], () => upsert(LIST.favourites, [place]))
     },
     removeFavourite(id) {
-      return change('favourites', withoutId(lists.favourites, id), () => remove('favourites', [id]))
+      return applyChange(LIST.favourites, withoutId(lists.favourites, id), () => remove(LIST.favourites, [id]))
     },
 
     recordWinner(place, now = Date.now()) {
       const next = rememberWinner(lists.recent, place, now) // newest first, max 20
-      const dropped = lists.recent.filter((p) => !next.some((n) => n.id === p.id)).map((p) => p.id)
-      return change('recent', next, async () => {
-        await upsert('recent', [next[0]])
-        await remove('recent', dropped)
+      const dropped = lists.recent.filter((p) => !hasId(next, p.id)).map((p) => p.id)
+      return applyChange(LIST.recent, next, async () => {
+        await upsert(LIST.recent, [next[0]])
+        await remove(LIST.recent, dropped)
       })
     },
     clearRecent() {
       const ids = lists.recent.map((p) => p.id)
-      return change('recent', [], () => remove('recent', ids))
+      return applyChange(LIST.recent, [], () => remove(LIST.recent, ids))
     },
 
-    /** @returns {number} how many cafes were added (names already saved are skipped) */
-    addCafes(entries) {
+    /** @returns {Promise<number | null>} how many cafes were saved (names already saved are skipped), or null if the save failed */
+    async addCafes(entries) {
       const added = newSavedCafes(lists.saved_cafes, entries)
-      if (added.length > 0) change('saved_cafes', [...added, ...lists.saved_cafes], () => upsert('saved_cafes', added))
-      return added.length
+      if (added.length === 0) return 0
+      const saved = await applyChange(LIST.savedCafes, [...added, ...lists.saved_cafes], () => upsert(LIST.savedCafes, added))
+      return saved ? added.length : null
     },
     removeCafe(id) {
-      return change('saved_cafes', withoutId(lists.saved_cafes, id), () => remove('saved_cafes', [id]))
+      return applyChange(LIST.savedCafes, withoutId(lists.saved_cafes, id), () => remove(LIST.savedCafes, [id]))
     },
 
     removePlace(place, now = Date.now()) {
       const entry = { id: place.id, name: place.name, category: place.category, removedAt: now }
-      if (lists.removed.some((e) => e.id === entry.id)) return Promise.resolve(true)
-      return change('removed', withEntry(lists.removed, entry), () => upsert('removed', [entry]))
+      if (hasId(lists.removed, entry.id)) return Promise.resolve(true)
+      return applyChange(LIST.removed, withEntry(lists.removed, entry), () => upsert(LIST.removed, [entry]))
     },
     restorePlace(id) {
-      return change('removed', withoutId(lists.removed, id), () => remove('removed', [id]))
+      return applyChange(LIST.removed, withoutId(lists.removed, id), () => remove(LIST.removed, [id]))
     },
   }
 }

@@ -139,7 +139,8 @@ to test. And if we ever switch from OpenStreetMap to Google, only `services/osm.
 
 | File | Lines | Job |
 |---|---|---|
-| `hooks/useSavedCafes.js` | 89 | My Cafes list, saved in the browser's `localStorage` |
+| `hooks/useAccount.js` | ~90 | Who is signed in (Google, via Supabase) and their four lists |
+| `services/userLists.js` | ~200 | Reads and saves favourites, My Cafes, hidden places and recent winners in Supabase, one save at a time |
 | `hooks/usePlaceAddress.js` | 46 | The address line for a card (new) |
 
 ### Service (the only place that talks to OSM)
@@ -684,7 +685,7 @@ After the fix: all 3 new tests pass, 33/33 total. Merged, deployed, and a real s
 | Never mutate state | Make a new array/object instead | `addLike` returns `[...liked, place]` |
 | `useEffect` + cleanup | Run code after drawing; undo it when leaving | `usePlaceAddress`, roulette timer |
 | `useRef` | Remembers a value without redrawing | the roulette timer ID |
-| Custom hook | Reusable state + logic, name starts with `use` | `useSavedCafes`, `usePlaceAddress` |
+| Custom hook | Reusable state + logic, name starts with `use` | `useAccount`, `usePlaceAddress` |
 | `key` | Tells React "this is a different item" | `<RestaurantCard key={current.id} …/>` |
 
 ### JavaScript
@@ -707,7 +708,8 @@ After the fix: all 3 new tests pass, 33/33 total. Merged, deployed, and a real s
 | CDN cache | Copies of answers stored near users → repeat requests are instant |
 | Serverless function | Server code that runs only when called (`api/places.js`) |
 | Lazy loading | Download code only when needed (`import('opening_hours')`) |
-| `localStorage` | Small storage inside the browser (My Cafes) — per device |
+| `localStorage` | Small storage inside the browser, per device: search settings, current picks, game score, and Supabase's sign-in session |
+| Row Level Security | Database rules that decide which rows each signed-in person may read or change | `user_places`: only your own rows |
 | HTTPS / secure context | Needed for GPS and for installing as an app |
 
 ### HTTP status codes we met

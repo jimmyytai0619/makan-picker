@@ -5,22 +5,27 @@ import { createUserLists, readPhoneLists } from './userLists'
  * A pretend Supabase with just the calls userLists uses. Rows live in memory,
  * keyed like the real table's primary key (list + item_id; one user per fake).
  */
-function fakeSupabase({ failWrites = false } = {}) {
+function fakeSupabase({ failWrites = false, slowUpserts = false } = {}) {
   const rows = new Map()
   let clock = 0
   const result = (value) => Promise.resolve(value)
+  // slowUpserts: an upsert answers later than a delete sent right after it,
+  // like a slow phone network. Lets the tests check saves stay in order.
+  const later = (fn) => (slowUpserts ? new Promise((resolve) => setTimeout(() => resolve(fn()), 20)) : Promise.resolve(fn()))
   const fail = () => result({ error: { message: 'network down' } })
   return {
     rows,
     from: () => ({
       upsert(items, { ignoreDuplicates = false } = {}) {
         if (failWrites) return fail()
-        for (const item of items) {
-          const key = `${item.list}/${item.item_id}`
-          if (ignoreDuplicates && rows.has(key)) continue
-          rows.set(key, { ...item, order: ++clock })
-        }
-        return result({ error: null })
+        return later(() => {
+          for (const item of items) {
+            const key = `${item.list}/${item.item_id}`
+            if (ignoreDuplicates && rows.has(key)) continue
+            rows.set(key, { ...item, order: ++clock })
+          }
+          return { error: null }
+        })
       },
       select: () => ({
         order: () => result({ error: null, data: [...rows.values()].sort((a, b) => b.order - a.order) }),
@@ -76,7 +81,7 @@ describe('user lists in Supabase', () => {
     expect(client.rows.size).toBe(0)
   })
 
-  it('puts the list back and explains when saving fails', async () => {
+  it('reloads the real list from the database and explains when saving fails', async () => {
     const { lists, onError } = setup({ failWrites: true })
     const saved = await lists.toggleFavourite(cafe('osm-node-1'))
     expect(saved).toBe(false)
@@ -94,10 +99,34 @@ describe('user lists in Supabase', () => {
 
   it('adds pasted cafes once, skipping names already saved', async () => {
     const { client, lists } = setup()
-    expect(lists.addCafes([{ name: 'Kopi Hut' }, { name: 'kopi hut' }, { name: '  ' }])).toBe(1)
-    expect(lists.addCafes([{ name: 'KOPI HUT' }])).toBe(0)
-    await Promise.resolve()
+    expect(await lists.addCafes([{ name: 'Kopi Hut' }, { name: 'kopi hut' }, { name: '  ' }])).toBe(1)
+    expect(await lists.addCafes([{ name: 'KOPI HUT' }])).toBe(0)
     expect([...client.rows.values()].map((r) => r.data.name)).toEqual(['Kopi Hut'])
+  })
+
+  it('answers null when a cafe could not be saved, so the screen keeps what was typed', async () => {
+    const { lists } = setup({ failWrites: true })
+    expect(await lists.addCafes([{ name: 'Kopi Hut' }])).toBeNull()
+  })
+
+  it('keeps saves in order, so a quick double tap on ♥ ends un-favourited in the database too', async () => {
+    const { client, lists } = setup({ slowUpserts: true })
+    const first = lists.toggleFavourite(cafe('osm-node-1')) // save (slow network)
+    const second = lists.toggleFavourite(cafe('osm-node-1')) // un-save, tapped right after
+    await Promise.all([first, second])
+    expect(lists.get().favourites).toEqual([])
+    expect(client.rows.size).toBe(0)
+  })
+
+  it('ignores late answers after sign-out, so the last person\'s lists never reappear', async () => {
+    const onChange = vi.fn()
+    const lists = createUserLists(fakeSupabase({ slowUpserts: true }), { onChange, onError: vi.fn(), storage: memoryStorage() })
+    const saving = lists.toggleFavourite(cafe('osm-node-1'))
+    onChange.mockClear()
+    lists.dispose() // signed out while the save was still on its way
+    await saving
+    await lists.load()
+    expect(onChange).not.toHaveBeenCalled()
   })
 
   it('hides and restores a closed place', async () => {
@@ -131,6 +160,16 @@ describe('moving old phone-only lists into the account', () => {
     await lists.load()
     expect(lists.get().saved_cafes.map((c) => c.name)).toEqual(['IG Cafe'])
     expect(storage.has('makan-picker:favourites')).toBe(false)
+  })
+
+  it('skips items the database would refuse instead of failing the whole move', async () => {
+    const client = fakeSupabase()
+    const storage = memoryStorage({
+      'makan-picker:favourites': JSON.stringify([cafe('osm-node-1'), cafe('x'.repeat(101)), { ...cafe('osm-node-2'), note: 'y'.repeat(5000) }]),
+    })
+    const lists = createUserLists(client, { onChange: vi.fn(), onError: vi.fn(), storage })
+    expect(await lists.importFromPhone()).toBe(1)
+    expect([...client.rows.keys()]).toEqual(['favourites/osm-node-1'])
   })
 
   it('keeps the phone copy if the upload fails, so nothing is lost', async () => {
