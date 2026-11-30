@@ -8,7 +8,15 @@ My notes on everything built so far, what each step did, and what I learned.
 
 ---
 
-## Current update — 7 October 2026
+## Current update — 30 November 2026
+
+- **Sign in with Google** (Supabase Auth). Favourites, My Cafes, hidden places and the last 20 spin winners are saved in the person's account (`user_places` table) instead of on the phone, so they follow them to any device.
+- Row Level Security: each person can only read and change their own rows (`supabase/tests/rls_user_places.sql` proves it).
+- Signed out, searching, swiping and spinning still work. Saving asks people to sign in.
+- Lists saved on a phone before accounts are moved into the account at the first sign-in.
+- Map search: Geoapify became the last backup after all three free Overpass servers failed (Nov 2026). A GitHub Actions job checks search and keeps Supabase awake every 3 days.
+
+## Update — 7 October 2026
 
 Implemented locally:
 
@@ -301,7 +309,7 @@ VS Code tip: the current branch name is shown in the **bottom-left corner**.
 | Backup mirrors (kumi.systems, private.coffee) | Keeps search working if the main server fails | More free public servers |
 | Geoapify as the last backup (Nov 2026) | All 3 free servers failed at once; Geoapify serves the same OSM data with the same ids | Free API key needed (`GEOAPIFY_API_KEY`), 3,000 credits/day, must show "Powered by Geoapify" |
 | Keep-alive job for Supabase (Nov 2026) | Free Supabase pauses a database after ~1 week of no activity | Runs every 3 days on GitHub Actions; GitHub turns schedules off after 60 days with no commits |
-| localStorage for My Cafes | No backend needed | Each device has its own list |
+| ~~localStorage for My Cafes~~ → Supabase account (Nov 2026) | Lists follow you to any device; owner didn't want personal lists on phones | Saving needs a Google sign-in |
 | Lazy-load `opening_hours` | Keeps the app small | Tiny delay on the first search |
 
 ---

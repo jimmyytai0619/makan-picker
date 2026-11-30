@@ -7,7 +7,8 @@
 - **Supabase:** project `makan-picker`, ref `dsglmibryexsyjdyalfi`, in the owner's own org. Keys are set by hand in Vercel; never reconnect the Vercel Supabase integration (removing it deleted the old database in Nov 2026).
   - Read status from `supabase projects list`. Its REST URL answers 401 even when the project is dead.
   - `supabase login` needs a TTY: ask the owner to run it in Terminal.
-- **Accounts:** Google sign-in via Supabase Auth; each person's favourites, saved cafes, hidden places and recent winners are rows in `user_places`, read and written from the browser (`src/services/userLists.js`) and protected by Row Level Security. Schema: `supabase/migrations/`; security test: `supabase/tests/rls_user_places.sql`; auth URLs: `supabase/config.toml` (`supabase config push`). Nothing personal is stored on the phone (owner's requirement).
+- **Accounts:** Google sign-in via Supabase Auth; each person's favourites, saved cafes, hidden places and recent winners are rows in `user_places`, read and written from the browser (`src/services/userLists.js`) and protected by Row Level Security. Schema: `supabase/migrations/`; security test: `supabase/tests/rls_user_places.sql`; auth URLs: `supabase/config.toml` (`supabase config push`). The owner doesn't want personal lists on phones: only search settings, current picks, the game score and Supabase's own sign-in session stay in localStorage.
+- The legacy `/api/removed` endpoint and its `removed_places` table are unused by the app but still deployed; `.github/workflows/keep-supabase-awake.yml` calls it every 3 days to keep the free database awake.
 - `supabase db query --remote=<ref>` and `supabase config push` need `--yes` for writes; ask the owner first.
 
 ## Map search

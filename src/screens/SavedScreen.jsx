@@ -16,7 +16,7 @@ const pill = 'rounded-full px-2.5 py-1 text-xs font-extrabold transition active:
  *
  * @param {{
  *   cafes: import('../models').SavedCafe[],
- *   onAdd: (entries: Array<{ name: string, linkText?: string }>) => number,
+ *   onAdd: (entries: Array<{ name: string, linkText?: string }>) => Promise<number | null>,
  *   onRemove: (id: string) => void,
  * }} props
  */
@@ -30,20 +30,25 @@ export default function SavedScreen({ cafes, onAdd, onRemove }) {
   // Derived: filter the list as you type. No need to store it.
   const visibleCafes = cafes.filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase()))
 
-  function handleAddOne(event) {
+  // onAdd answers null when nothing happened (not signed in, or the save
+  // failed and an error is shown). Then what you typed stays, ready to retry.
+  async function handleAddOne(event) {
     event.preventDefault()
-    const added = onAdd([{ name, linkText }])
-    setMessage(added ? `Added "${name.trim()}" 💖` : 'Already in your list (or name is empty).')
+    const typed = name.trim()
+    const added = await onAdd([{ name, linkText }])
+    if (added === null) return
+    setMessage(added ? `Added "${typed}" 💖` : 'Already in your list (or name is empty).')
     if (added) {
       setName('')
       setLinkText('')
     }
   }
 
-  function handleAddBulk() {
+  async function handleAddBulk() {
     // One cafe per line. split('\n') breaks the text at every new line.
     const entries = bulkText.split('\n').map((line) => ({ name: line }))
-    const added = onAdd(entries)
+    const added = await onAdd(entries)
+    if (added === null) return
     setMessage(`Added ${added} cafe${added === 1 ? '' : 's'} 💖`)
     setBulkText('')
   }

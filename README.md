@@ -109,10 +109,12 @@ api/            places.js (map search proxy) · removed.js + _removedStore.js (s
 src/
   App.jsx       app state, search flow, which screen to show
   screens/      Filter · Swipe · Picks · Roulette · Result · Saved (My Cafes) · Removed · Library
-  components/   RestaurantCard · SwipeableCard · LoadingScreen · Confetti · …
-  hooks/        useSavedCafes · useRemovedPlaces · usePlaceLibrary · usePlaceAddress
-  services/     osm.js (all map calls) · removed.js
+  components/   RestaurantCard · SwipeableCard · LoadingScreen · Confetti · AccountBar (sign-in) · …
+  hooks/        useAccount (who is signed in + their lists) · usePlaceAddress · useOpeningStatus
+  services/     osm.js (all map calls) · supabase.js · userLists.js (lists in Supabase) · removed.js (legacy)
   utils/        pure, tested helpers (roulette maths, swipe, address, likes, …)
+supabase/       migrations/ (database tables) · tests/ (security check) · config.toml (sign-in URLs)
+public/         privacy.html
 docs/           notes on how it was built
 ```
 
