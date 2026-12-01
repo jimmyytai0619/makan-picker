@@ -61,20 +61,26 @@ export default function SavedScreen({ cafes, onAdd, onRemove }) {
         className="flex flex-col gap-3 rounded-[2rem] bg-white p-5 shadow-sm ring-1 ring-candy-pink-soft"
       >
         <h2 className="text-lg font-black text-plum">Add a cafe 🍰</h2>
-        <input
-          type="text"
-          placeholder="Cafe name, e.g. Brew & Boulder"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className={inputClass}
-        />
-        <input
-          type="text"
-          placeholder="IG / XHS link or share text (optional)"
-          value={linkText}
-          onChange={(e) => setLinkText(e.target.value)}
-          className={inputClass}
-        />
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-extrabold text-plum">Cafe name</span>
+          <input
+            type="text"
+            placeholder="e.g. Brew & Boulder"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={inputClass}
+          />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-extrabold text-plum">IG / XHS link or share text <span className="font-semibold text-plum/70">(optional)</span></span>
+          <input
+            type="text"
+            placeholder="Paste a link or the whole share text"
+            value={linkText}
+            onChange={(e) => setLinkText(e.target.value)}
+            className={inputClass}
+          />
+        </label>
         <button
           type="submit"
           disabled={!name.trim()}
