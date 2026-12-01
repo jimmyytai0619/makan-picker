@@ -233,14 +233,14 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
         <button
           onClick={spin}
           disabled={isSpinning}
-          className="rounded-full bg-candy-pink py-4 text-lg font-black text-white shadow-lg shadow-candy-pink/30 transition active:scale-95 disabled:opacity-50"
+          className={`rounded-full py-4 text-lg font-black transition active:scale-95 disabled:opacity-50 ${hasLanded ? 'bg-white text-plum ring-1 ring-candy-pink-soft' : 'bg-candy-pink text-white shadow-lg shadow-candy-pink/30'}`}
         >
           {isSpinning ? 'Spinning…' : winner ? 'Spin again 🎡' : 'Spin! 🎡'}
         </button>
         {hasLanded && (
           <button
             onClick={() => onPicked(winner)}
-            className="animate-pop rounded-full bg-plum py-4 text-lg font-black text-white shadow-lg transition active:scale-95"
+            className="order-first animate-pop rounded-full bg-candy-pink py-4 text-lg font-black text-white shadow-lg shadow-candy-pink/30 transition active:scale-95"
           >
             Go with {winner.name} →
           </button>
