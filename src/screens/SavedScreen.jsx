@@ -117,7 +117,7 @@ export default function SavedScreen({ cafes, onAdd, onRemove }) {
         />
 
         {visibleCafes.length === 0 ? (
-          <p className="py-4 text-center text-sm font-semibold text-plum/50">
+          <p className="py-4 text-center text-sm font-semibold text-plum/70">
             {cafes.length === 0 ? 'No cafes yet. Add your first one above! 🥺' : 'No match.'}
           </p>
         ) : (
@@ -146,7 +146,7 @@ export default function SavedScreen({ cafes, onAdd, onRemove }) {
                   type="button"
                   onClick={() => onRemove(cafe.id)}
                   aria-label={`Remove ${cafe.name}`}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-plum/40 transition hover:bg-candy-pink-soft hover:text-candy-pink"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-plum/70 transition hover:bg-candy-pink-soft hover:text-candy-pink"
                 >
                   ✕
                 </button>

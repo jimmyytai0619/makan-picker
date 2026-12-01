@@ -56,7 +56,7 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
     <form onSubmit={handleSubmit} className="flex flex-1 flex-col gap-5">
       {/* 1. How to decide */}
       <section>
-        <h2 className="mb-2 px-1 text-xs font-extrabold uppercase tracking-wider text-plum/50">
+        <h2 className="mb-2 px-1 text-xs font-extrabold uppercase tracking-wider text-plum/70">
           How do you want to decide?
         </h2>
         <div className="grid grid-cols-2 gap-3">
@@ -76,7 +76,7 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
               >
                 <span className="block text-3xl">{style.emoji}</span>
                 <span className="mt-1 block text-lg font-black">{style.label}</span>
-                <span className={`block text-xs font-semibold ${isSelected ? 'text-white/85' : 'text-plum/55'}`}>
+                <span className={`block text-xs font-semibold ${isSelected ? 'text-white/85' : 'text-plum/70'}`}>
                   {style.hint}
                 </span>
               </button>
@@ -97,7 +97,7 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
               type="button"
               onClick={() => setSource(option.id)}
               className={`rounded-full py-2 text-sm font-extrabold transition ${
-                source === option.id ? 'bg-white text-candy-pink shadow-sm' : 'text-plum/50'
+                source === option.id ? 'bg-white text-candy-pink shadow-sm' : 'text-plum/70'
               }`}
             >
               {option.label}
@@ -144,7 +144,7 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
             onChange={(e) => setCuisineKeyword(e.target.value)}
             className={inputClass}
           />
-          <span className="px-1 text-xs text-plum/50">Separate with commas. Matches any of them.</span>
+          <span className="px-1 text-xs text-plum/70">Separate with commas. Matches any of them.</span>
         </label>
 
         {isNearby && (
@@ -157,7 +157,7 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
             />
             <span>
               <span className="font-extrabold text-plum">Hide places scheduled closed</span>
-              <span className="block text-xs text-plum/50">Based on listed hours in Malaysia time. Unknown hours stay.</span>
+              <span className="block text-xs text-plum/70">Based on listed hours in Malaysia time. Unknown hours stay.</span>
             </span>
           </label>
         )}
@@ -166,9 +166,9 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
       <label className="flex items-center gap-3 text-sm font-bold"><input type="checkbox" checked={avoidRecent} onChange={e => setAvoidRecent(e.target.checked)} className="h-5 w-5 accent-candy-pink" />Avoid my recent winners</label>
 
       {error && <p className="rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-600">{error}<button type="button" onClick={onRetry} className="mt-2 block font-extrabold underline">Retry search</button></p>}
-      {previousSearch && <button type="button" onClick={onUsePrevious} className="rounded-2xl bg-white p-3 text-left text-sm ring-1 ring-candy-pink-soft"><span className="block font-extrabold">Reopen previous results: {previousSearch.filters.location?.label}</span><span className="text-xs text-plum/60">Saved {new Date(previousSearch.updatedAt).toLocaleString()} · uses previous settings; map data may be older</span></button>}
+      {previousSearch && <button type="button" onClick={onUsePrevious} className="rounded-2xl bg-white p-3 text-left text-sm ring-1 ring-candy-pink-soft"><span className="block font-extrabold">Reopen previous results: {previousSearch.filters.location?.label}</span><span className="text-xs text-plum/70">Saved {new Date(previousSearch.updatedAt).toLocaleString()} · uses previous settings; map data may be older</span></button>}
 
-      {searchHint && <p role="status" className="text-center text-sm font-semibold text-plum/65">{searchHint}</p>}
+      {searchHint && <p role="status" className="text-center text-sm font-semibold text-plum/70">{searchHint}</p>}
       <button
         type="submit"
         disabled={!canSearch}
@@ -178,7 +178,7 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
       </button>
 
       {removedCount > 0 && (
-        <button type="button" onClick={onShowRemoved} className="-mt-2 text-xs font-bold text-plum/45 hover:text-candy-pink">
+        <button type="button" onClick={onShowRemoved} className="-mt-2 text-xs font-bold text-plum/70 hover:text-candy-pink">
           🗑️ {removedCount} hidden place{removedCount === 1 ? '' : 's'} · See the list
         </button>
       )}

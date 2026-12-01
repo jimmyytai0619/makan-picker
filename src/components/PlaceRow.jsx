@@ -28,7 +28,7 @@ export default function PlaceRow({ place, onOpen, onRemove }) {
         </span>
         <span className="min-w-0">
           <span className="block truncate font-extrabold text-plum">{place.name}</span>
-          <span className="block truncate text-xs text-plum/60">{subtitle}</span>
+          <span className="block truncate text-xs text-plum/70">{subtitle}</span>
           {place.distanceInKm != null && (
             <span className="mt-1 inline-block rounded-full bg-candy-sky px-2 py-0.5 text-xs font-bold text-plum/80">
               🧭 {formatDistance(place.distanceInKm)} straight-line
@@ -40,7 +40,7 @@ export default function PlaceRow({ place, onOpen, onRemove }) {
         type="button"
         onClick={() => onRemove(place)}
         aria-label={`Remove ${place.name}`}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-plum/40 transition hover:bg-candy-pink-soft hover:text-candy-pink"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-plum/70 transition hover:bg-candy-pink-soft hover:text-candy-pink"
       >
         ✕
       </button>

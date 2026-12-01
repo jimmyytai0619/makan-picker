@@ -132,7 +132,7 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
         >
           ← Back
         </button>
-        <span className="text-sm font-bold text-plum/50">{subtitle}</span>
+        <span className="text-sm font-bold text-plum/70">{subtitle}</span>
       </div>
 
       <div className="rounded-[2rem] bg-white/80 p-5 shadow-xl shadow-candy-pink/15 ring-1 ring-candy-pink-soft">

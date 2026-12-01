@@ -61,7 +61,7 @@ export default function LocationPicker({ value, onChange }) {
       <div className="flex items-center justify-between gap-3 rounded-2xl bg-candy-pink-soft/60 p-3">
         <div className="min-w-0">
           <span className="block font-bold text-plum">📍 {value.label === 'My current location' ? 'Last selected GPS position' : value.label}</span>
-          <span className="block text-xs font-semibold text-plum/55">Check the pin before starting, especially for similarly named places.</span>
+          <span className="block text-xs font-semibold text-plum/70">Check the pin before starting, especially for similarly named places.</span>
         </div>
         <a href={googleMapsPlaceUrl(value)} target="_blank" rel="noreferrer" aria-label={`Check the pin for ${value.label}`} className="shrink-0 text-xs font-bold text-candy-pink-deep">Check pin ↗</a>
         <button
@@ -125,7 +125,7 @@ export default function LocationPicker({ value, onChange }) {
                 className="w-full px-4 py-3 text-left font-semibold text-plum hover:bg-candy-pink-soft/60"
               >
                 <span className="block">{r.label}</span>
-                <span className="block text-xs font-normal text-plum/60">{r.locationType}{r.locationType === 'bus stop' ? ' · nearby stop, not the building itself' : ''}</span>
+                <span className="block text-xs font-normal text-plum/70">{r.locationType}{r.locationType === 'bus stop' ? ' · nearby stop, not the building itself' : ''}</span>
               </button>
             </li>
           ))}

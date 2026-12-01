@@ -382,7 +382,7 @@ export default function App() {
               🍜
             </span>
           </h1>
-          <p className="text-sm font-bold text-plum/45">Can't decide what to eat? We got you 💕</p>
+          <p className="text-sm font-bold text-plum/70">Can't decide what to eat? We got you 💕</p>
         </header>
 
         <AccountBar account={account} />
@@ -400,7 +400,7 @@ export default function App() {
                 key={tab.id}
                 onClick={() => setScreen(tab.id)}
                 className={`rounded-full py-2 font-extrabold transition ${
-                  screen === tab.id ? 'bg-candy-pink text-white shadow-sm' : 'text-plum/55'
+                  screen === tab.id ? 'bg-candy-pink text-white shadow-sm' : 'text-plum/70'
                 }`}
               >
                 {tab.label}
@@ -414,13 +414,13 @@ export default function App() {
         {renderScreen()}
 
         {/* Required by OpenStreetMap's licence (ODbL) */}
-        <footer className="text-center text-xs font-semibold text-plum/35">
+        <footer className="text-center text-xs font-semibold text-plum/70">
           Map data ©{' '}
           <a
             href="https://www.openstreetmap.org/copyright"
             target="_blank"
             rel="noreferrer"
-            className="font-bold text-plum/50 hover:text-candy-pink"
+            className="font-bold text-plum/70 hover:text-candy-pink"
           >
             OpenStreetMap contributors
           </a>
@@ -430,12 +430,12 @@ export default function App() {
             href="https://www.geoapify.com/"
             target="_blank"
             rel="noreferrer"
-            className="font-bold text-plum/50 hover:text-candy-pink"
+            className="font-bold text-plum/70 hover:text-candy-pink"
           >
             Geoapify
           </a>
           {' · '}
-          <a href="/privacy.html" className="font-bold text-plum/50 hover:text-candy-pink">
+          <a href="/privacy.html" className="font-bold text-plum/70 hover:text-candy-pink">
             Privacy
           </a>
         </footer>

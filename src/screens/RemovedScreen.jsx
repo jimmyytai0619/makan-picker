@@ -22,13 +22,13 @@ export default function RemovedScreen({ removed, onRestore, onBack }) {
 
       <div className="text-center">
         <h2 className="text-2xl font-black text-plum">Hidden places 🗑️</h2>
-        <p className="text-sm text-plum/60">
+        <p className="text-sm text-plum/70">
           Hidden only for you, on any device you sign in on. Restore a place whenever you want.
         </p>
       </div>
 
       {removed.length === 0 ? (
-        <p className="py-10 text-center font-semibold text-plum/50">Nothing hidden yet ✨</p>
+        <p className="py-10 text-center font-semibold text-plum/70">Nothing hidden yet ✨</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {removed.map((entry) => {
@@ -42,7 +42,7 @@ export default function RemovedScreen({ removed, onRestore, onBack }) {
                   <span className="block truncate font-extrabold text-plum/70 line-through decoration-candy-pink/50">
                     {entry.name}
                   </span>
-                  <span className="block text-xs text-plum/45">Hidden {formatTimeAgo(entry.removedAt)}</span>
+                  <span className="block text-xs text-plum/70">Hidden {formatTimeAgo(entry.removedAt)}</span>
                 </span>
                 <button
                   onClick={() => onRestore(entry.id)}
