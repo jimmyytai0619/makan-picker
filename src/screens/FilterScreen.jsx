@@ -161,9 +161,12 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
             </span>
           </label>
         )}
-      </div>
 
-      <label className="flex items-center gap-3 text-sm font-bold"><input type="checkbox" checked={avoidRecent} onChange={e => setAvoidRecent(e.target.checked)} className="h-5 w-5 accent-candy-pink" />Avoid my recent winners</label>
+        <label className="flex items-center gap-3">
+          <input type="checkbox" checked={avoidRecent} onChange={e => setAvoidRecent(e.target.checked)} className="h-5 w-5 accent-candy-pink" />
+          <span className="font-extrabold text-plum">Avoid my recent winners</span>
+        </label>
+      </div>
 
       {error && <p className="rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-600">{error}<button type="button" onClick={onRetry} className="mt-2 block font-extrabold underline">Retry search</button></p>}
       {previousSearch && <button type="button" onClick={onUsePrevious} className="rounded-2xl bg-white p-3 text-left text-sm ring-1 ring-candy-pink-soft"><span className="block font-extrabold">Reopen previous results: {previousSearch.filters.location?.label}</span><span className="text-xs text-plum/70">Saved {new Date(previousSearch.updatedAt).toLocaleString()} · uses previous settings; map data may be older</span></button>}
