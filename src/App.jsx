@@ -288,7 +288,7 @@ export default function App() {
         )
 
       case SCREENS.LIBRARY:
-        return <LibraryScreen picks={likedRestaurants} favourites={favourites} recent={recent} removedIds={removedIds} onOpen={place => { setUsingPrevious(false); openResult({ ...place, openStatus: 'unknown', distanceInKm: null }, SCREENS.LIBRARY) }} onFavourite={toggleFavourite} onClearRecent={clearRecent} />
+        return <LibraryScreen signedIn={account.signedIn} picks={likedRestaurants} favourites={favourites} recent={recent} removedIds={removedIds} onOpen={place => { setUsingPrevious(false); openResult({ ...place, openStatus: 'unknown', distanceInKm: null }, SCREENS.LIBRARY) }} onFavourite={toggleFavourite} onClearRecent={clearRecent} />
 
       case SCREENS.SAVED:
         return <SavedScreen cafes={savedCafes} onAdd={addCafes} onRemove={removeCafe} />
