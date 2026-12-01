@@ -123,7 +123,7 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
                 max="10"
                 value={maxDistanceKm}
                 onChange={(e) => setMaxDistanceKm(Number(e.target.value))}
-                className="accent-candy-pink"
+                className="candy-range accent-candy-pink"
               />
             </label>
           </>
