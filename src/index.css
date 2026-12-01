@@ -10,7 +10,8 @@
 @theme {
   --font-sans: "Nunito Variable", ui-rounded, system-ui, sans-serif;
 
-  --color-candy-pink: #ff6f9c;
+  --color-candy-pink: #e8487f; /* white bold text on it: 3.7:1 (WCAG AA large) */
+  --color-candy-pink-deep: #d6336c; /* small pink text: 4.6:1 */
   --color-candy-pink-soft: #ffe0ea;
   --color-candy-peach: #ffd8c2;
   --color-candy-mint: #c9f2e1;
@@ -103,4 +104,45 @@ body {
   to {
     transform: translateY(19rem);
   }
+}
+
+/* Radius slider: a soft pink track instead of the browser's dark grey one. */
+.candy-range {
+  appearance: none;
+  height: 1.75rem;
+  background: transparent;
+  cursor: pointer;
+}
+.candy-range::-webkit-slider-runnable-track {
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--color-candy-pink-soft);
+}
+.candy-range::-moz-range-track {
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--color-candy-pink-soft);
+}
+.candy-range::-webkit-slider-thumb {
+  appearance: none;
+  margin-top: -0.5rem;
+  height: 1.5rem;
+  width: 1.5rem;
+  border: 3px solid white;
+  border-radius: 9999px;
+  background: var(--color-candy-pink);
+  box-shadow: 0 1px 4px rgb(75 51 80 / 0.3);
+}
+.candy-range::-moz-range-thumb {
+  height: 1.125rem;
+  width: 1.125rem;
+  border: 3px solid white;
+  border-radius: 9999px;
+  background: var(--color-candy-pink);
+  box-shadow: 0 1px 4px rgb(75 51 80 / 0.3);
+}
+.candy-range:focus-visible {
+  outline: 2px solid var(--color-candy-pink);
+  outline-offset: 4px;
+  border-radius: 9999px;
 }

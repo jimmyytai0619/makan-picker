@@ -21,7 +21,7 @@ export default function PicksScreen({ picks, remainingCount, onOpen, onRemove, o
     <div className="flex flex-1 flex-col gap-4">
       <div className="text-center">
         <h2 className="text-2xl font-black text-plum">Your picks 💖</h2>
-        <p className="text-sm text-plum/60">
+        <p className="text-sm text-plum/70">
           {count === 0
             ? 'Nothing yet. Go swipe some more!'
             : `You liked ${count} place${count === 1 ? '' : 's'}. Tap one to go!`}
@@ -57,7 +57,7 @@ export default function PicksScreen({ picks, remainingCount, onOpen, onRemove, o
             👆 Keep swiping ({remainingCount} left)
           </button>
         )}
-        <button onClick={onStartOver} className="py-2 text-sm font-bold text-plum/50">
+        <button onClick={onStartOver} className="py-2 text-sm font-bold text-plum/70">
           ↺ Start over
         </button>
       </div>

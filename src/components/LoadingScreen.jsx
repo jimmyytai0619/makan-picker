@@ -134,12 +134,12 @@ export default function LoadingScreen({ placeLabel, radiusKm, onCancel, onUsePre
       </div>
 
       {placeLabel && (
-        <p className="-mt-1 text-xs font-bold text-plum/45">
+        <p className="-mt-1 text-xs font-bold text-plum/70">
           {placeLabel} · within {radiusKm} km
         </p>
       )}
 
-      <p className="text-sm text-plum/60" role="status">{elapsed < 12000 ? 'Waiting for nearby places…' : 'The map service is taking longer than usual. You can cancel or reopen previous results.'}</p>
+      <p className="text-sm text-plum/70" role="status">{elapsed < 12000 ? 'Waiting for nearby places…' : 'The map service is taking longer than usual. You can cancel or reopen previous results.'}</p>
       {onUsePrevious && <button type="button" onClick={onUsePrevious} className="rounded-full bg-white px-4 py-2 text-sm font-bold">Reopen previous results · {previousLabel}</button>}
 
       {canPlay && (
@@ -147,7 +147,7 @@ export default function LoadingScreen({ placeLabel, radiusKm, onCancel, onUsePre
           className="relative h-72 w-full touch-manipulation select-none overflow-hidden rounded-[2rem] bg-white/70 shadow-sm ring-1 ring-candy-pink-soft"
           aria-hidden="true" // just for fun; nothing important happens here
         >
-          <p className="pointer-events-none absolute inset-x-0 top-3 text-sm font-extrabold text-plum/55">
+          <p className="pointer-events-none absolute inset-x-0 top-3 text-sm font-extrabold text-plum/70">
             {score === 0 ? 'While you wait… tap the snacks! 👆' : `Caught ${score} snack${score === 1 ? '' : 's'} 😋`}
           </p>
 
@@ -173,7 +173,7 @@ export default function LoadingScreen({ placeLabel, radiusKm, onCancel, onUsePre
             </span>
           ))}
 
-          <p className="pointer-events-none absolute inset-x-0 bottom-3 text-xs font-bold text-plum/40">
+          <p className="pointer-events-none absolute inset-x-0 bottom-3 text-xs font-bold text-plum/70">
             {isNewBest ? '🏆 New best!' : best > 0 ? `Best: ${best}` : ''}
           </p>
         </div>
@@ -183,7 +183,7 @@ export default function LoadingScreen({ placeLabel, radiusKm, onCancel, onUsePre
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-full bg-white px-5 py-2 text-sm font-extrabold text-plum/60 shadow-sm ring-1 ring-candy-pink-soft transition hover:text-candy-pink active:scale-95"
+          className="rounded-full bg-white px-5 py-2 text-sm font-extrabold text-plum/70 shadow-sm ring-1 ring-candy-pink-soft transition hover:text-candy-pink active:scale-95"
         >
           Cancel
         </button>

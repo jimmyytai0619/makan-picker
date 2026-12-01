@@ -56,12 +56,12 @@ export default function RestaurantCard({ restaurant }) {
         <div className="space-y-1">
           <h2 className="text-2xl font-black leading-tight text-plum">{name}</h2>
           {placeAddress.status === 'ready' && (
-            <p className="text-sm font-semibold text-plum/60">
+            <p className="text-sm font-semibold text-plum/70">
               📍 {placeAddress.isApproximate ? 'Approximate area: ' : ''}
               {placeAddress.text}
             </p>
           )}
-          {placeAddress.status === 'loading' && <p className="text-sm font-semibold text-plum/35">📍 Finding address…</p>}
+          {placeAddress.status === 'loading' && <p className="text-sm font-semibold text-plum/70">📍 Finding address…</p>}
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -79,9 +79,9 @@ export default function RestaurantCard({ restaurant }) {
           )}
         </div>
 
-        <p className="text-xs text-plum/55">{category === 'saved' ? 'Saved by you; location and hours are unverified.' : 'OpenStreetMap details may be outdated. Hours are a schedule estimate in Malaysia time; confirm before travelling.'}</p>
+        <p className="text-xs text-plum/70">{category === 'saved' ? 'Saved by you; location and hours are unverified.' : 'OpenStreetMap details may be outdated. Hours are a schedule estimate in Malaysia time; confirm before travelling.'}</p>
 
-        {openingHours && <p className="text-xs font-semibold text-plum/45">🕒 {openingHours}</p>}
+        {openingHours && <p className="text-xs font-semibold text-plum/70">🕒 {openingHours}</p>}
 
         {/* Link pills: Google has the photos and reviews that OpenStreetMap doesn't */}
         <div className="flex flex-wrap gap-2">

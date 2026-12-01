@@ -61,20 +61,26 @@ export default function SavedScreen({ cafes, onAdd, onRemove }) {
         className="flex flex-col gap-3 rounded-[2rem] bg-white p-5 shadow-sm ring-1 ring-candy-pink-soft"
       >
         <h2 className="text-lg font-black text-plum">Add a cafe 🍰</h2>
-        <input
-          type="text"
-          placeholder="Cafe name, e.g. Brew & Boulder"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className={inputClass}
-        />
-        <input
-          type="text"
-          placeholder="IG / XHS link or share text (optional)"
-          value={linkText}
-          onChange={(e) => setLinkText(e.target.value)}
-          className={inputClass}
-        />
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-extrabold text-plum">Cafe name</span>
+          <input
+            type="text"
+            placeholder="e.g. Brew & Boulder"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={inputClass}
+          />
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-extrabold text-plum">IG / XHS link or share text <span className="font-semibold text-plum/70">(optional)</span></span>
+          <input
+            type="text"
+            placeholder="Paste a link or the whole share text"
+            value={linkText}
+            onChange={(e) => setLinkText(e.target.value)}
+            className={inputClass}
+          />
+        </label>
         <button
           type="submit"
           disabled={!name.trim()}
@@ -117,7 +123,7 @@ export default function SavedScreen({ cafes, onAdd, onRemove }) {
         />
 
         {visibleCafes.length === 0 ? (
-          <p className="py-4 text-center text-sm font-semibold text-plum/50">
+          <p className="py-4 text-center text-sm font-semibold text-plum/70">
             {cafes.length === 0 ? 'No cafes yet. Add your first one above! 🥺' : 'No match.'}
           </p>
         ) : (
@@ -146,7 +152,7 @@ export default function SavedScreen({ cafes, onAdd, onRemove }) {
                   type="button"
                   onClick={() => onRemove(cafe.id)}
                   aria-label={`Remove ${cafe.name}`}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-plum/40 transition hover:bg-candy-pink-soft hover:text-candy-pink"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-plum/70 transition hover:bg-candy-pink-soft hover:text-candy-pink"
                 >
                   ✕
                 </button>

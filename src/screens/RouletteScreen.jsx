@@ -132,7 +132,7 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
         >
           ← Back
         </button>
-        <span className="text-sm font-bold text-plum/50">{subtitle}</span>
+        <span className="text-sm font-bold text-plum/70">{subtitle}</span>
       </div>
 
       <div className="rounded-[2rem] bg-white/80 p-5 shadow-xl shadow-candy-pink/15 ring-1 ring-candy-pink-soft">
@@ -150,7 +150,7 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
             <circle r={RIM_RADIUS - 1} fill="#ffe0ea" />
             {Array.from({ length: LIGHT_COUNT }, (_, i) => {
               const [x, y] = pointAt((RIM_RADIUS + POCKET_RADIUS) / 2, (i * 360) / LIGHT_COUNT)
-              return <circle key={i} cx={x} cy={y} r="2.3" fill={i % 2 === 0 ? '#ff6f9c' : '#ffd66b'} />
+              return <circle key={i} cx={x} cy={y} r="2.3" fill={i % 2 === 0 ? '#e8487f' : '#ffd66b'} />
             })}
 
             {/* Pockets */}
@@ -173,7 +173,7 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
               (count === 1 ? (
                 <circle r={POCKET_RADIUS} fill="white" opacity="0.4" />
               ) : (
-                <path d={pocketPath(winnerIndex, count)} fill="white" opacity="0.45" stroke="#ff6f9c" strokeWidth="2.5" />
+                <path d={pocketPath(winnerIndex, count)} fill="white" opacity="0.45" stroke="#e8487f" strokeWidth="2.5" />
               ))}
 
             {/* Names: each one runs from the centre towards the rim */}
@@ -212,7 +212,7 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
             }`}
             aria-hidden="true"
           >
-            <path d="M12 29 L4.5 15 A9 9 0 1 1 19.5 15 Z" fill="#ff6f9c" stroke="white" strokeWidth="2" />
+            <path d="M12 29 L4.5 15 A9 9 0 1 1 19.5 15 Z" fill="#e8487f" stroke="white" strokeWidth="2" />
             <circle cx="12" cy="10" r="3.5" fill="white" />
           </svg>
         </div>
@@ -233,14 +233,14 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
         <button
           onClick={spin}
           disabled={isSpinning}
-          className="rounded-full bg-candy-pink py-4 text-lg font-black text-white shadow-lg shadow-candy-pink/30 transition active:scale-95 disabled:opacity-50"
+          className={`rounded-full py-4 text-lg font-black transition active:scale-95 disabled:opacity-50 ${hasLanded ? 'bg-white text-plum ring-1 ring-candy-pink-soft' : 'bg-candy-pink text-white shadow-lg shadow-candy-pink/30'}`}
         >
           {isSpinning ? 'Spinning…' : winner ? 'Spin again 🎡' : 'Spin! 🎡'}
         </button>
         {hasLanded && (
           <button
             onClick={() => onPicked(winner)}
-            className="animate-pop rounded-full bg-plum py-4 text-lg font-black text-white shadow-lg transition active:scale-95"
+            className="order-first animate-pop rounded-full bg-candy-pink py-4 text-lg font-black text-white shadow-lg shadow-candy-pink/30 transition active:scale-95"
           >
             Go with {winner.name} →
           </button>

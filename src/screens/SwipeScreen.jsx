@@ -117,7 +117,7 @@ export default function SwipeScreen({
           {likedCount > 0 ? '🎉' : '🙈'}
         </p>
         <p className="text-xl font-black text-plum">That's everyone!</p>
-        <p className="text-plum/60">
+        <p className="text-plum/70">
           You liked <strong className="text-candy-pink">{likedCount}</strong> of {restaurants.length} places.
         </p>
         {likedCount >= 2 && (
@@ -135,7 +135,7 @@ export default function SwipeScreen({
           </button>
         )}
         {canUndo && (
-          <button onClick={handleUndo} className="px-3 py-1 text-sm font-extrabold text-plum/50 hover:text-candy-pink">
+          <button onClick={handleUndo} className="px-3 py-1 text-sm font-extrabold text-plum/70 hover:text-candy-pink">
             ↩️ Undo last swipe
           </button>
         )}
@@ -152,7 +152,7 @@ export default function SwipeScreen({
         <button onClick={onBack} className="rounded-full bg-white px-4 py-2 text-sm font-extrabold text-plum shadow-sm ring-1 ring-candy-pink-soft">
           ← Filters
         </button>
-        <span className="text-sm font-bold text-plum/50">
+        <span className="text-sm font-bold text-plum/70">
           {currentIndex + 1} / {restaurants.length}
         </span>
         <button
@@ -164,7 +164,7 @@ export default function SwipeScreen({
         </button>
       </div>
 
-      {isNearby && <p className="text-xs font-semibold text-plum/60">{restaurants.length} mapped place{restaurants.length === 1 ? '' : 's'} within {radiusKm} km of {locationLabel}. {restaurants.length === 1 ? 'Only one matches; try clearing your craving or increasing the radius.' : ''}</p>}
+      {isNearby && <p className="text-xs font-semibold text-plum/70">{restaurants.length} mapped place{restaurants.length === 1 ? '' : 's'} within {radiusKm} km of {locationLabel}. {restaurants.length === 1 ? 'Only one matches; try clearing your craving or increasing the radius.' : ''}</p>}
       <div className="relative">
         {/* The next card peeks out behind, like a real stack */}
         {next && (
@@ -180,7 +180,7 @@ export default function SwipeScreen({
         </div>
       </div>
 
-      <p className="text-center text-xs font-bold text-plum/40">Swipe right to save in Library 😋 · left to skip</p>
+      <p className="text-center text-xs font-bold text-plum/70">Swipe right to save in Library 😋 · left to skip</p>
 
       {onFavourite && (
         <div className="flex gap-2">
@@ -223,7 +223,7 @@ export default function SwipeScreen({
         <button
           onClick={() => onRemove(current)}
           disabled={exit !== null}
-          className="self-center rounded-full bg-white/80 px-3 py-1.5 text-xs font-extrabold text-plum/50 ring-1 ring-candy-pink-soft transition hover:text-candy-pink active:scale-95 disabled:opacity-40"
+          className="self-center rounded-full bg-white/80 px-3 py-1.5 text-xs font-extrabold text-plum/70 ring-1 ring-candy-pink-soft transition hover:text-candy-pink active:scale-95 disabled:opacity-40"
         >
           🚫 Hide for me
         </button>
