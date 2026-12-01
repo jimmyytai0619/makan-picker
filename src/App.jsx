@@ -372,7 +372,7 @@ export default function App() {
   const showTabs = !isSearching && (screen === SCREENS.FILTER || screen === SCREENS.SAVED || screen === SCREENS.LIBRARY)
 
   return (
-    <div className="min-h-dvh bg-gradient-to-b from-candy-pink-soft via-cream to-candy-mint/50 font-sans text-plum">
+    <div className="min-h-dvh overflow-x-clip bg-gradient-to-b from-candy-pink-soft via-cream to-candy-mint/50 font-sans text-plum">
       {/* max-w-md keeps it phone-sized even on your Mac's big screen */}
       <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pb-6 pt-5">
         <header className="text-center">
