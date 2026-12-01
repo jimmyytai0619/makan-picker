@@ -96,7 +96,7 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
               key={option.id}
               type="button"
               onClick={() => setSource(option.id)}
-              className={`rounded-full py-2 text-sm font-extrabold transition ${
+              className={`min-h-11 rounded-full py-2 text-sm font-extrabold transition ${
                 source === option.id ? 'bg-white text-candy-pink shadow-sm' : 'text-plum/70'
               }`}
             >

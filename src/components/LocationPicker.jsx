@@ -107,7 +107,7 @@ export default function LocationPicker({ value, onChange }) {
         type="button"
         onClick={handleUseGps}
         disabled={isLoading}
-        className="self-start rounded-full bg-candy-mint px-3 py-1.5 text-xs font-extrabold text-emerald-800 transition active:scale-95 disabled:opacity-40"
+        className="self-start min-h-11 rounded-full bg-candy-mint px-4 py-2 text-sm font-extrabold text-emerald-800 transition active:scale-95 disabled:opacity-40"
       >
         📍 Use my current location
       </button>
