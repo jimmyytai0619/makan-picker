@@ -63,11 +63,11 @@ export default function LocationPicker({ value, onChange }) {
           <span className="block font-bold text-plum">📍 {value.label === 'My current location' ? 'Last selected GPS position' : value.label}</span>
           <span className="block text-xs font-semibold text-plum/55">Check the pin before starting, especially for similarly named places.</span>
         </div>
-        <a href={googleMapsPlaceUrl(value)} target="_blank" rel="noreferrer" aria-label={`Check the pin for ${value.label}`} className="shrink-0 text-xs font-bold text-candy-pink">Check pin ↗</a>
+        <a href={googleMapsPlaceUrl(value)} target="_blank" rel="noreferrer" aria-label={`Check the pin for ${value.label}`} className="shrink-0 text-xs font-bold text-candy-pink-deep">Check pin ↗</a>
         <button
           type="button"
           onClick={() => onChange(null)}
-          className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-extrabold text-candy-pink shadow-sm"
+          className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-extrabold text-candy-pink-deep shadow-sm"
         >
           Change
         </button>

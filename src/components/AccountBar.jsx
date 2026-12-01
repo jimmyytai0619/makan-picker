@@ -64,7 +64,7 @@ function GoogleButton({ onClick, small = false }) {
   return (
     <button
       onClick={onClick}
-      className={`rounded-full bg-candy-pink font-extrabold text-white shadow-sm ${small ? 'px-3 py-1.5 text-xs' : 'px-4 py-3'}`}
+      className={`rounded-full bg-candy-pink font-extrabold text-white shadow-sm ${small ? 'px-3 py-1.5 text-sm' : 'px-4 py-3'}`}
     >
       Sign in with Google
     </button>

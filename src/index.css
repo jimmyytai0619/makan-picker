@@ -10,7 +10,8 @@
 @theme {
   --font-sans: "Nunito Variable", ui-rounded, system-ui, sans-serif;
 
-  --color-candy-pink: #ff6f9c;
+  --color-candy-pink: #e8487f; /* white bold text on it: 3.7:1 (WCAG AA large) */
+  --color-candy-pink-deep: #d6336c; /* small pink text: 4.6:1 */
   --color-candy-pink-soft: #ffe0ea;
   --color-candy-peach: #ffd8c2;
   --color-candy-mint: #c9f2e1;
