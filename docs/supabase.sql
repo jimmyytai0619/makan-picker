@@ -1,7 +1,8 @@
 -- Database setup for Makan Apa? (run once in Supabase → SQL Editor).
 --
--- The shared list of places removed because they closed down.
--- api/_removedStore.js reads and writes it through Supabase's REST API.
+-- The legacy shared list of places removed because they closed down.
+-- UNUSED since Dec 2026: nothing reads or writes it (the keep-awake ping reads
+-- user_places, from supabase/migrations/). Kept only as a record of the old setup.
 
 create table public.removed_places (
   id          text primary key check (id ~ '^osm-(node|way|relation)-[0-9]{1,15}$'),
@@ -12,5 +13,4 @@ create table public.removed_places (
 
 -- Row Level Security ON, with no policies: the public (anon) key can't read or
 -- change this table. Only our server, using the secret key, can.
--- The checks above repeat the server's input rules as a second safety net.
 alter table public.removed_places enable row level security;
