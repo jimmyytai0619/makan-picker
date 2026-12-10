@@ -1,13 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  addRemoved,
-  listRemoved,
-  parseEntry,
-  resetMemoryForTests,
-  restoreRemoved,
-  storageMode,
-  supabaseProjectRef,
-} from './_removedStore.js'
+import { pingDatabase, storageMode, supabaseProjectRef } from './_removedStore.js'
 
 const ENV_KEYS = [
   'SUPABASE_URL',
@@ -22,7 +14,6 @@ let savedEnv
 beforeEach(() => {
   savedEnv = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]))
   ENV_KEYS.forEach((k) => delete process.env[k])
-  resetMemoryForTests()
 })
 
 afterEach(() => {
@@ -35,32 +26,13 @@ const answer = (body = null, headers = {}) => ({
   ok: true,
   json: async () => body,
   text: async () => JSON.stringify(body),
+  arrayBuffer: async () => new TextEncoder().encode(JSON.stringify(body)).buffer,
   headers: { get: (name) => headers[name.toLowerCase()] ?? null },
 })
 
-describe('parseEntry (never trust what the browser sends)', () => {
-  it('accepts a real OSM place', () => {
-    const result = parseEntry({ id: 'osm-node-123', name: '  Tealive  ', category: 'cafe' }, 1000)
-    expect(result).toEqual({ entry: { id: 'osm-node-123', name: 'Tealive', category: 'cafe', removedAt: 1000 } })
-  })
-
-  it('rejects fake ids, empty names and strange categories', () => {
-    expect(parseEntry({ id: 'saved-abc', name: 'x', category: 'cafe' })).toHaveProperty('error')
-    expect(parseEntry({ id: 'osm-node-1; DROP', name: 'x', category: 'cafe' })).toHaveProperty('error')
-    expect(parseEntry({ id: 'osm-node-1', name: '   ', category: 'cafe' })).toHaveProperty('error')
-    expect(parseEntry({ id: 'osm-node-1', name: 'x', category: '<script>' })).toHaveProperty('error')
-    expect(parseEntry(null)).toHaveProperty('error')
-  })
-
-  it('cuts very long names', () => {
-    const { entry } = parseEntry({ id: 'osm-way-9', name: 'a'.repeat(500), category: 'restaurant' })
-    expect(entry.name).toHaveLength(120)
-  })
-})
-
 describe('storageMode', () => {
-  it('uses memory on your Mac, and is unavailable on Vercel until Supabase is connected', () => {
-    expect(storageMode()).toBe('memory')
+  it('is local (an empty list) on your Mac, and unavailable on Vercel until Supabase is connected', () => {
+    expect(storageMode()).toBe('local')
     process.env.VERCEL = '1'
     expect(storageMode()).toBe('unavailable')
     process.env.SUPABASE_URL = 'https://abc.supabase.co'
@@ -69,70 +41,22 @@ describe('storageMode', () => {
   })
 })
 
-describe('memory list (npm run dev)', () => {
-  it('adds, lists newest first, and restores', async () => {
-    await addRemoved({ id: 'osm-node-1', name: 'Old', category: 'cafe', removedAt: 1 })
-    await addRemoved({ id: 'osm-node-2', name: 'New', category: 'cafe', removedAt: 2 })
-    expect((await listRemoved()).map((e) => e.name)).toEqual(['New', 'Old'])
-
-    await restoreRemoved('osm-node-1')
-    expect((await listRemoved()).map((e) => e.name)).toEqual(['New'])
-  })
-})
-
-describe('Supabase list (on Vercel)', () => {
+describe('Supabase ping (on Vercel)', () => {
   beforeEach(() => {
     process.env.SUPABASE_URL = 'https://abc.supabase.co/'
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'eyJ.secret.jwt'
   })
 
-  it('adds a place: counts first, then inserts, keeping the first removal', async () => {
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(answer([], { 'content-range': '0-0/3' }))
-      .mockResolvedValueOnce(answer())
+  it('pings with one tiny read-only query, never fetching names', async () => {
+    const fetch = vi.fn().mockResolvedValue(answer([{ list: 'favourites' }]))
     vi.stubGlobal('fetch', fetch)
 
-    await addRemoved({ id: 'osm-node-5', name: 'Tealive', category: 'cafe', removedAt: Date.UTC(2026, 8, 15) })
-
-    const [countUrl, countOptions] = fetch.mock.calls[0]
-    expect(countUrl).toBe('https://abc.supabase.co/rest/v1/removed_places?select=id&limit=1')
-    expect(countOptions.headers.Prefer).toBe('count=exact')
-
-    const [insertUrl, insertOptions] = fetch.mock.calls[1]
-    expect(insertUrl).toBe('https://abc.supabase.co/rest/v1/removed_places')
-    expect(insertOptions.method).toBe('POST')
-    expect(insertOptions.headers).toMatchObject({
-      apikey: 'eyJ.secret.jwt',
-      Authorization: 'Bearer eyJ.secret.jwt',
-      Prefer: 'resolution=ignore-duplicates,return=minimal',
-    })
-    expect(JSON.parse(insertOptions.body)).toEqual({
-      id: 'osm-node-5',
-      name: 'Tealive',
-      category: 'cafe',
-      removed_at: '2026-09-15T00:00:00.000Z',
-    })
-  })
-
-  it('lists places newest first and turns database dates into milliseconds', async () => {
-    const rows = [{ id: 'osm-node-5', name: 'Tealive', category: 'cafe', removed_at: '2026-09-15T00:00:00+00:00' }]
-    const fetch = vi.fn().mockResolvedValue(answer(rows))
-    vi.stubGlobal('fetch', fetch)
-
-    expect(await listRemoved()).toEqual([
-      { id: 'osm-node-5', name: 'Tealive', category: 'cafe', removedAt: Date.UTC(2026, 8, 15) },
-    ])
-    expect(fetch.mock.calls[0][0]).toContain('order=removed_at.desc')
-  })
-
-  it('restores a place with DELETE ?id=eq.…', async () => {
-    const fetch = vi.fn().mockResolvedValue(answer())
-    vi.stubGlobal('fetch', fetch)
-
-    await restoreRemoved('osm-node-5')
-    expect(fetch.mock.calls[0][0]).toBe('https://abc.supabase.co/rest/v1/removed_places?id=eq.osm-node-5')
-    expect(fetch.mock.calls[0][1].method).toBe('DELETE')
+    await pingDatabase()
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch.mock.calls[0][0]).toBe('https://abc.supabase.co/rest/v1/user_places?select=list&limit=1')
+    expect(fetch.mock.calls[0][1].method).toBeUndefined() // a plain GET
+    // Older JWT-style secret keys go in both headers.
+    expect(fetch.mock.calls[0][1].headers).toMatchObject({ apikey: 'eyJ.secret.jwt', Authorization: 'Bearer eyJ.secret.jwt' })
   })
 
   it('sends new "sb_secret_" keys only as apikey, never as Authorization', async () => {
@@ -140,14 +64,9 @@ describe('Supabase list (on Vercel)', () => {
     const fetch = vi.fn().mockResolvedValue(answer([]))
     vi.stubGlobal('fetch', fetch)
 
-    await listRemoved()
+    await pingDatabase()
     expect(fetch.mock.calls[0][1].headers.apikey).toBe('sb_secret_abc123')
     expect(fetch.mock.calls[0][1].headers).not.toHaveProperty('Authorization')
-  })
-
-  it('refuses to add when the list is full', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer([], { 'content-range': '0-0/5000' })))
-    await expect(addRemoved({ id: 'osm-node-6', name: 'x', category: 'cafe', removedAt: 6 })).rejects.toThrow('full')
   })
 })
 
@@ -161,20 +80,26 @@ describe('error reasons (short safe codes for debugging)', () => {
     const notFound = {
       ok: false,
       status: 404,
-      text: async () => JSON.stringify({ code: 'PGRST205', message: "Could not find the table 'public.removed_places'" }),
+      text: async () => JSON.stringify({ code: 'PGRST205', message: "Could not find the table 'public.user_places'" }),
     }
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(notFound))
-    await expect(listRemoved()).rejects.toMatchObject({ reason: 'supabase_404:PGRST205' })
+    await expect(pingDatabase()).rejects.toMatchObject({ reason: 'supabase_404:PGRST205' })
   })
 
   it('keeps only the status number when the answer is not JSON', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 401, text: async () => 'Unauthorized' }))
-    await expect(listRemoved()).rejects.toMatchObject({ reason: 'supabase_401' })
+    await expect(pingDatabase()).rejects.toMatchObject({ reason: 'supabase_401' })
+  })
+
+  it('says "timeout" when the answer is cut off while being read', async () => {
+    const tooSlow = Object.assign(new Error('timed out'), { name: 'TimeoutError' })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, arrayBuffer: async () => { throw tooSlow } }))
+    await expect(pingDatabase()).rejects.toMatchObject({ reason: 'timeout' })
   })
 
   it('says "network" when Supabase cannot be reached at all', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')))
-    await expect(listRemoved()).rejects.toMatchObject({ reason: 'network' })
+    await expect(pingDatabase()).rejects.toMatchObject({ reason: 'network' })
   })
 })
 

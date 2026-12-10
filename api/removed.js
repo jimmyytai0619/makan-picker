@@ -1,64 +1,49 @@
-// Serverless function: the shared "removed places" list.
-//   GET    /api/removed            -> { removed: [...], shared: true }
-//   POST   /api/removed  {id,name,category}  -> remove a place for everyone
-//   DELETE /api/removed?id=osm-node-123      -> restore it (e.g. removed by mistake)
+// Serverless function: keeps the free Supabase database awake.
+//   GET /api/removed  -> { shared: true } after one tiny real database query
+//   anything else     -> 405
+//
+// The app never calls this. The GitHub job .github/workflows/keep-supabase-awake.yml
+// does, every few days, and the query counts as database activity. (The name is
+// historical: this used to be a shared "removed places" list. Adding, deleting
+// and listing were removed in Dec 2026, since anyone on the internet could call
+// them and nothing needed them any more.)
 //
 // Uses plain Node.js req/res, so the SAME code runs on Vercel and in `npm run dev`
 // (see the devApi plugin in vite.config.js).
 
-import { addRemoved, isValidId, listRemoved, parseEntry, restoreRemoved, storageMode, supabaseProjectRef } from './_removedStore.js'
+import { pingDatabase, storageMode, supabaseProjectRef } from './_removedStore.js'
 
-function sendJson(res, statusCode, body) {
+function sendJson(res, statusCode, body, headers = {}) {
   res.statusCode = statusCode
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
-  res.setHeader('Cache-Control', 'no-store') // always fresh: someone may have just removed a place
+  res.setHeader('Cache-Control', 'no-store') // always a real database query, so it keeps Supabase awake
+  for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
   res.end(JSON.stringify(body))
 }
 
-/** The JSON the browser sent. Vercel may have read it already (req.body); npm run dev hasn't. */
-async function readJsonBody(req) {
-  if (req.body !== undefined) return typeof req.body === 'string' ? JSON.parse(req.body) : req.body
-  let raw = ''
-  for await (const chunk of req) {
-    raw += chunk
-    if (raw.length > 10_000) throw new Error('Body too big')
-  }
-  return raw ? JSON.parse(raw) : {}
-}
-
 export default async function handler(req, res) {
+  if (req.method !== 'GET') {
+    return sendJson(res, 405, { error: 'This endpoint only answers GET.' }, { Allow: 'GET' })
+  }
+
   if (storageMode() === 'unavailable') {
-    // No shared database connected yet: the app then removes places on that phone only.
-    return sendJson(res, 503, { error: 'The shared removed list is not set up yet.', notSetUp: true })
+    return sendJson(res, 503, { error: 'The database settings are missing on this server.', notSetUp: true })
+  }
+
+  if (storageMode() === 'local') {
+    // npm run dev without Supabase settings: no database to reach.
+    return sendJson(res, 200, { shared: false, local: true })
   }
 
   try {
-    if (req.method === 'GET') {
-      return sendJson(res, 200, { removed: await listRemoved(), shared: true })
-    }
-
-    if (req.method === 'POST') {
-      const body = await readJsonBody(req).catch(() => null)
-      const parsed = parseEntry(body)
-      if ('error' in parsed) return sendJson(res, 400, { error: parsed.error })
-      await addRemoved(parsed.entry)
-      return sendJson(res, 200, { ok: true, entry: parsed.entry })
-    }
-
-    if (req.method === 'DELETE') {
-      const id = new URL(req.url, 'http://localhost').searchParams.get('id')
-      if (!isValidId(id)) return sendJson(res, 400, { error: 'id must look like osm-node-123' })
-      await restoreRemoved(id)
-      return sendJson(res, 200, { ok: true })
-    }
-
-    return sendJson(res, 405, { error: 'Use GET, POST or DELETE' })
+    await pingDatabase()
+    return sendJson(res, 200, { shared: true })
   } catch (err) {
     console.error(err.message) // the full details appear in Vercel's Logs tab
     // `reason` is a short safe code (e.g. "supabase_404:PGRST205") so problems can be
     // found without opening the logs. It never contains keys or full messages.
     return sendJson(res, 503, {
-      error: 'The shared removed list is not available right now.',
+      error: 'The database could not be reached (it may be paused).',
       reason: err.reason ?? 'unknown',
       project: supabaseProjectRef() ?? undefined, // which Supabase project the app talks to (not a secret)
     })
