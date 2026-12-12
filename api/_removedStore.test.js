@@ -31,7 +31,7 @@ const answer = (body = null, headers = {}) => ({
 })
 
 describe('storageMode', () => {
-  it('is local (an empty list) on your Mac, and unavailable on Vercel until Supabase is connected', () => {
+  it('is local on your Mac, and unavailable on Vercel until Supabase is connected', () => {
     expect(storageMode()).toBe('local')
     process.env.VERCEL = '1'
     expect(storageMode()).toBe('unavailable')

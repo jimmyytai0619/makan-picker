@@ -59,7 +59,7 @@ flowchart LR
 |---|---|---|
 | OpenStreetMap, not Google Places | Free, no credit card | No ratings or photos; the map rarely knows when a place closes (hence the shared removed list) |
 | Geoapify as the last backup | In Nov 2026 all three free Overpass servers failed at once; Geoapify serves the same OSM data (same place ids) | Needs a free API key (`GEOAPIFY_API_KEY` in Vercel); free plan is 3,000 credits/day and asks for a "Powered by Geoapify" credit |
-| Keep-alive job for Supabase | The free plan pauses a quiet database after ~1 week | A GitHub Actions run every 3 days (`.github/workflows/keep-supabase-awake.yml`) |
+| Keep-alive job for Supabase | The free plan pauses a quiet database after ~1 week | A GitHub Actions run every day (`.github/workflows/keep-supabase-awake.yml`) |
 | Own `/api/places` server function | Overpass blocks the live site's browser requests | A little more code, but also caching and a fallback |
 | Lists in Supabase, per Google account | Lists follow you to any device; nothing personal is kept on the phone | Saving needs a sign-in; privacy page at `/privacy.html` |
 | Hidden places are per person | One user cannot hide places for everyone (the Sep 2026 shared list could) | Each person hides closed places for themselves |

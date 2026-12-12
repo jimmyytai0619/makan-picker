@@ -1,9 +1,10 @@
 // Serverless function: keeps the free Supabase database awake.
 //   GET /api/removed  -> { shared: true } after one tiny real database query
+//   HEAD              -> the same query and status, no body (for uptime checkers)
 //   anything else     -> 405
 //
 // The app never calls this. The GitHub job .github/workflows/keep-supabase-awake.yml
-// does, every few days, and the query counts as database activity. (The name is
+// does, every day, and the query counts as database activity. (The name is
 // historical: this used to be a shared "removed places" list. Adding, deleting
 // and listing were removed in Dec 2026, since anyone on the internet could call
 // them and nothing needed them any more.)
@@ -22,8 +23,9 @@ function sendJson(res, statusCode, body, headers = {}) {
 }
 
 export default async function handler(req, res) {
-  if (req.method !== 'GET') {
-    return sendJson(res, 405, { error: 'This endpoint only answers GET.' }, { Allow: 'GET' })
+  // HEAD is allowed because free uptime checkers often use it; Node leaves out the body.
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return sendJson(res, 405, { error: 'This endpoint only answers GET.' }, { Allow: 'GET, HEAD' })
   }
 
   if (storageMode() === 'unavailable') {

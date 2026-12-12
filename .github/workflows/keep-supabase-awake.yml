@@ -2,7 +2,7 @@
 # Signed-in people's lists keep it busy, but on a quiet week it would pause
 # (the "restoring" problem from Nov 2026).
 #
-# Every 3 days this calls the live app's /api/removed, which runs one tiny real
+# Every day this calls the live app's /api/removed, which runs one tiny real
 # query on Supabase, which counts as activity. It calls our own website, so
 # no Supabase key is needed in GitHub.
 #
@@ -13,7 +13,7 @@ name: Keep Supabase awake + check search
 
 on:
   schedule:
-    - cron: '17 3 */3 * *' # 03:17 UTC every 3 days
+    - cron: '17 3 * * *' # 03:17 UTC every day (11:17 in Malaysia)
   workflow_dispatch: # lets you run it by hand from the Actions tab
 
 permissions: {}
@@ -26,7 +26,9 @@ jobs:
         run: |
           # On failure, still print the answer: its "reason" (e.g. "network" when
           # the database is paused) is the clue, and Vercel keeps logs only 30 min.
-          body=$(curl -sS --fail-with-body --retry 3 --retry-delay 20 -m 30 https://eh-makan-apa.vercel.app/api/removed) || { echo "$body"; exit 1; }
+          # -o writes each try over the last, so only the final answer is shown.
+          curl -sS --fail-with-body --retry 3 --retry-delay 20 -m 30 -o body.json https://eh-makan-apa.vercel.app/api/removed || { cat body.json; exit 1; }
+          body=$(cat body.json)
           echo "$body"
           # "shared":true means the app really reached Supabase.
           echo "$body" | grep -q '"shared":true'

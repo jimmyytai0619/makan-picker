@@ -42,7 +42,7 @@ describe('/api/removed is read-only', () => {
 
     const { status, headers } = await call(method)
     expect(status).toBe(405)
-    expect(headers.allow).toBe('GET')
+    expect(headers.allow).toBe('GET, HEAD')
     expect(fetch).not.toHaveBeenCalled()
   })
 
@@ -54,6 +54,15 @@ describe('/api/removed is read-only', () => {
     expect(status).toBe(200)
     expect(json).toEqual({ shared: true })
     expect(fetch).toHaveBeenCalledTimes(1) // one real query, so Supabase counts it as activity
+  })
+
+  it('answers HEAD like GET, so a free uptime checker also keeps Supabase awake', async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) })
+    vi.stubGlobal('fetch', fetch)
+
+    const { status } = await call('HEAD')
+    expect(status).toBe(200)
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 })
 
