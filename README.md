@@ -59,7 +59,7 @@ flowchart LR
 |---|---|---|
 | OpenStreetMap, not Google Places | Free, no credit card | No ratings or photos; the map rarely knows when a place closes (hence the shared removed list) |
 | Geoapify as the last backup | In Nov 2026 all three free Overpass servers failed at once; Geoapify serves the same OSM data (same place ids) | Needs a free API key (`GEOAPIFY_API_KEY` in Vercel); free plan is 3,000 credits/day and asks for a "Powered by Geoapify" credit |
-| Keep-alive job for Supabase | The free plan pauses a quiet database after ~1 week | A GitHub Actions run every 3 days (`.github/workflows/keep-supabase-awake.yml`) |
+| Keep-alive job for Supabase | The free plan pauses a quiet database after ~1 week | A GitHub Actions run every day (`.github/workflows/keep-supabase-awake.yml`) |
 | Own `/api/places` server function | Overpass blocks the live site's browser requests | A little more code, but also caching and a fallback |
 | Lists in Supabase, per Google account | Lists follow you to any device; nothing personal is kept on the phone | Saving needs a sign-in; privacy page at `/privacy.html` |
 | Hidden places are per person | One user cannot hide places for everyone (the Sep 2026 shared list could) | Each person hides closed places for themselves |
@@ -87,7 +87,7 @@ npm run build    # build like Vercel does
 npm run test:e2e # mobile-layout browser regression tests (install Chromium first)
 ```
 
-Personal preferences, hidden places, favourites and recent winners work without database setup. The legacy `/api/removed` endpoint can still be configured using [`docs/supabase.sql`](docs/supabase.sql); the current app does not call it.
+Signing in, favourites, saved cafes, hidden places and recent winners need the Supabase database (see `supabase/migrations/`). `/api/removed` only answers GET: the app never calls it, but the keep-awake GitHub job does, and it runs one tiny query so the free database stays awake.
 
 ## Environment variables
 
@@ -98,20 +98,20 @@ Set in Vercel → Settings → Environment Variables (Production and Preview). R
 | `GEOAPIFY_API_KEY` | `api/places.js` | Optional. Turns on the Geoapify backup when every free Overpass server fails. Free plan, no card. |
 | `VITE_SUPABASE_URL` | `src/services/supabase.js` (and `api/_removedStore.js`) | Supabase project address. Needed for sign-in and saved lists. |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | `src/services/supabase.js` | Supabase's public browser key (`sb_publishable_…`). Safe to expose: Row Level Security protects each person's rows. |
-| `SUPABASE_URL` (or `NEXT_PUBLIC_SUPABASE_URL`) | `api/_removedStore.js` | Supabase address for the legacy `/api/removed` list. |
+| `SUPABASE_URL` (or `NEXT_PUBLIC_SUPABASE_URL`) | `api/_removedStore.js` | Supabase address for the keep-awake ping in `/api/removed`. |
 | `SUPABASE_SECRET_KEY` (or the older `SUPABASE_SERVICE_ROLE_KEY`) | `api/_removedStore.js` | Server-only Supabase key. Never sent to the browser. |
 | `VERCEL` | `api/_removedStore.js` | Set by Vercel automatically; tells the server it is running on Vercel. |
 
 ## Project structure
 
 ```
-api/            places.js (map search proxy) · removed.js + _removedStore.js (shared removed list)
+api/            places.js (map search proxy) · removed.js + _removedStore.js (keep-awake ping for Supabase, GET only)
 src/
   App.jsx       app state, search flow, which screen to show
   screens/      Filter · Swipe · Picks · Roulette · Result · Saved (My Cafes) · Removed · Library
   components/   RestaurantCard · SwipeableCard · LoadingScreen · Confetti · AccountBar (sign-in) · …
   hooks/        useAccount (who is signed in + their lists) · usePlaceAddress · useOpeningStatus
-  services/     osm.js (all map calls) · supabase.js · userLists.js (lists in Supabase) · removed.js (legacy)
+  services/     osm.js (all map calls) · supabase.js · userLists.js (lists in Supabase)
   utils/        pure, tested helpers (roulette maths, swipe, address, likes, …)
 supabase/       migrations/ (database tables) · tests/ (security check) · config.toml (sign-in URLs)
 public/         privacy.html
