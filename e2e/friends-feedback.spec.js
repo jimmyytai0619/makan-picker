@@ -20,7 +20,7 @@ test('start swipe, enforce 1 km, keep picks after reload, and ask to sign in bef
   await mockMap(page)
   await page.goto('/')
   await expect(page.getByRole('button', { name: 'Start swiping 💘' })).toBeDisabled()
-  await expect(page.getByText(/tap a location result to enable/)).toBeVisible()
+  await expect(page.getByText(/Tap a location result above to enable/)).toBeVisible()
   await selectLocation(page)
   await expect(page.getByRole('button', { name: 'Start swiping 💘' })).toBeEnabled()
   await expect(page.getByRole('link', { name: /Check the pin for Faber Towers/ })).toHaveAttribute(

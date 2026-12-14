@@ -10,6 +10,7 @@ import RemovedScreen from './screens/RemovedScreen'
 import LibraryScreen from './screens/LibraryScreen'
 import { useAccount } from './hooks/useAccount'
 import { AccountBar, AccountError, SignInPrompt } from './components/AccountBar'
+import HeroBowl from './components/HeroBowl'
 import { cleanFilters, readStored, writeStored, loadPreviousSearch, validPlaces } from './utils/preferences'
 import { ALL_PLACE_TYPES } from './data/placeTypes'
 import { searchNearbyPlaces } from './services/osm'
@@ -372,38 +373,52 @@ export default function App() {
   const showTabs = !isSearching && (screen === SCREENS.FILTER || screen === SCREENS.SAVED || screen === SCREENS.LIBRARY)
 
   return (
-    <div className="min-h-dvh overflow-x-clip bg-gradient-to-b from-candy-pink-soft via-cream to-candy-mint/50 font-sans text-plum">
+    <div className="relative min-h-dvh overflow-x-clip bg-[#fff3f6] font-sans text-plum">
       {/* max-w-md keeps it phone-sized even on your Mac's big screen */}
-      <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pb-6 pt-5">
-        <header className="text-center">
-          <h1 className="text-3xl font-black tracking-tight text-candy-pink">
-            Makan Apa?{' '}
-            <span className="inline-block animate-float motion-reduce:animate-none" aria-hidden="true">
-              🍜
-            </span>
-          </h1>
-          <p className="text-sm font-bold text-plum/70">Can't decide what to eat? We got you 💕</p>
+      <main className="relative mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pb-6 pt-5">
+        <header className={showTabs ? 'pt-1' : 'text-center'}>
+          {showTabs ? (
+            <>
+              <div className="flex min-h-9 items-center justify-end">
+                <AccountBar account={account} />
+              </div>
+              <HeroBowl />
+              <h1 className="mt-4 text-center text-[clamp(2.75rem,15vw,3.75rem)] leading-[0.95] font-black tracking-tighter text-plum">
+                Makan Apa?
+              </h1>
+              <p className="mt-2 text-center text-lg leading-snug font-bold text-plum/75">Can't decide what to eat? We got you 💕</p>
+            </>
+          ) : (
+            <p className="text-xl font-black tracking-tight text-candy-pink">
+              Makan Apa? <span aria-hidden="true">🍜</span>
+            </p>
+          )}
         </header>
 
-        <AccountBar account={account} />
         {account.error && <AccountError message={account.error} onDismiss={account.dismissError} />}
         {signInReason && <SignInPrompt reason={signInReason} account={account} onClose={() => setSignInReason(null)} />}
 
         {showTabs && (
-          <nav className="grid grid-cols-3 gap-1 rounded-full bg-white/80 p-1 shadow-sm ring-1 ring-candy-pink-soft">
+          <nav aria-label="Sections" className="grid grid-cols-3 gap-1 rounded-full border-2 border-plum/15 bg-white p-1">
             {[
               { id: SCREENS.FILTER, label: '🍜 Decide' },
               { id: SCREENS.LIBRARY, label: '⭐ Library' },
-              { id: SCREENS.SAVED, label: `💖 My Cafes (${savedCafes.length})` },
+              { id: SCREENS.SAVED, label: '💖 My Cafes', count: savedCafes.length },
             ].map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setScreen(tab.id)}
-                className={`rounded-full py-2 font-extrabold transition ${
-                  screen === tab.id ? 'bg-candy-pink text-white shadow-sm' : 'text-plum/70'
+                aria-current={screen === tab.id ? 'page' : undefined}
+                className={`flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-full px-1 text-sm font-extrabold transition ${
+                  screen === tab.id ? 'bg-plum text-white' : 'text-plum/70 hover:text-plum'
                 }`}
               >
                 {tab.label}
+                {tab.count > 0 && (
+                  <span className={`rounded-full px-1.5 text-xs ${screen === tab.id ? 'bg-white/25' : 'bg-candy-pink-soft text-candy-pink-deep'}`}>
+                    {tab.count}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
@@ -443,3 +458,4 @@ export default function App() {
     </div>
   )
 }
+
