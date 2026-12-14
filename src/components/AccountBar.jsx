@@ -1,20 +1,24 @@
-/** "Sign in with Google", or "Signed in as Mei · Sign out". */
+/** Top-right of the home screens: "Sign in with Google", or "Mei · Sign out". */
 export function AccountBar({ account }) {
   if (!account.available || account.checking) return null
   if (!account.signedIn) {
     return (
-      <div className="flex items-center justify-between gap-2 rounded-full bg-white/80 py-1 pl-4 pr-1 text-xs font-bold text-plum/70 shadow-sm ring-1 ring-candy-pink-soft">
-        <span>Sign in to keep your lists on any device</span>
-        <GoogleButton onClick={account.signIn} small />
-      </div>
+      <button
+        onClick={account.signIn}
+        title="Keeps your lists on any phone or computer"
+        className="min-h-9 rounded-full border-2 border-plum/15 bg-white px-3.5 text-sm font-extrabold text-candy-pink-deep transition hover:border-plum/40 active:scale-95"
+      >
+        Sign in with Google
+      </button>
     )
   }
   return (
-    <div className="flex items-center justify-between gap-2 rounded-full bg-white/80 px-4 py-2 text-xs font-bold text-plum/70 shadow-sm ring-1 ring-candy-pink-soft">
-      <span className="truncate">
-        {account.loading ? 'Loading your lists…' : `Signed in as ${account.name ?? 'you'}`}
-      </span>
-      <button onClick={account.signOut} className="shrink-0 font-extrabold text-candy-pink">
+    <div className="flex min-w-0 items-center gap-2 text-sm font-bold text-plum/70">
+      <span className="truncate">{account.loading ? 'Loading your lists…' : (account.name ?? 'Signed in')}</span>
+      <button
+        onClick={account.signOut}
+        className="min-h-9 shrink-0 rounded-full bg-white px-3 font-extrabold text-candy-pink-deep shadow-sm ring-1 ring-candy-pink-soft"
+      >
         Sign out
       </button>
     </div>

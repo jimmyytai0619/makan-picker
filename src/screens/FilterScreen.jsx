@@ -2,9 +2,19 @@ import { useEffect, useState } from 'react'
 import LocationPicker from '../components/LocationPicker'
 
 const PLAY_STYLES = [
-  { id: 'swipe', emoji: '👆', label: 'Swipe', hint: 'Yum or nope, then see your picks' },
-  { id: 'roulette', emoji: '🎡', label: 'Roulette', hint: 'Let the wheel pick from all places' },
+  { id: 'swipe', emoji: '👆', label: 'Swipe', hint: 'Yum or nope, then see your picks', tint: 'bg-candy-butter' },
+  { id: 'roulette', emoji: '🎡', label: 'Roulette', hint: 'Let the wheel pick from all places', tint: 'bg-candy-sky' },
 ]
+
+// One tap adds (or removes) a craving in the text box.
+const QUICK_CRAVINGS = ['nasi lemak', 'mamak', 'laksa', 'dim sum', 'bubble tea', 'western']
+
+const cravingList = (text) => text.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean)
+
+function toggleCraving(text, food) {
+  const list = cravingList(text)
+  return (list.includes(food) ? list.filter((item) => item !== food) : [...list, food]).join(', ')
+}
 
 const inputClass =
   'rounded-2xl border-0 bg-cream px-4 py-3 font-semibold text-plum ring-1 ring-candy-pink-soft ' +
@@ -38,7 +48,7 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
 
   const isNearby = source === 'nearby'
   const canSearch = !isSearching && (isNearby ? location !== null : savedCount > 0)
-  const searchHint = isNearby && !location ? 'Search for an area above, then tap a location result to enable this button.' : !isNearby && savedCount === 0 ? 'Add a cafe in My Cafes first, or switch to Nearby.' : null
+  const searchHint = isNearby && !location ? 'Tap a location result above to enable this button.' : !isNearby && savedCount === 0 ? 'Add a cafe in My Cafes first, or switch to Nearby.' : null
 
   function handleSubmit(event) {
     event.preventDefault()
@@ -56,9 +66,7 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
     <form onSubmit={handleSubmit} className="flex flex-1 flex-col gap-5">
       {/* 1. How to decide */}
       <section>
-        <h2 className="mb-2 px-1 text-xs font-extrabold uppercase tracking-wider text-plum/70">
-          How do you want to decide?
-        </h2>
+        <h2 className="mb-3 px-1 text-lg font-black text-plum">How do you want to decide?</h2>
         <div className="grid grid-cols-2 gap-3">
           {PLAY_STYLES.map((style) => {
             const isSelected = playStyle === style.id
@@ -68,15 +76,25 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
                 type="button"
                 onClick={() => setPlayStyle(style.id)}
                 aria-pressed={isSelected}
-                className={`rounded-3xl p-4 text-left transition active:scale-95 ${
+                className={`relative rounded-[1.75rem] p-4 text-left transition active:scale-95 ${
                   isSelected
-                    ? 'bg-candy-pink text-white shadow-lg shadow-candy-pink/30'
-                    : 'bg-white text-plum shadow-sm ring-1 ring-candy-pink-soft'
+                    ? 'border-3 border-plum bg-candy-pink text-white shadow-[0_5px_0_var(--color-plum)]'
+                    : 'border-3 border-plum/15 bg-white text-plum hover:border-plum/40'
                 }`}
               >
-                <span className="block text-3xl">{style.emoji}</span>
-                <span className="mt-1 block text-lg font-black">{style.label}</span>
-                <span className={`block text-xs font-semibold ${isSelected ? 'text-white/85' : 'text-plum/70'}`}>
+                <span
+                  className={`flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-plum text-2xl ${isSelected ? 'bg-white' : style.tint}`}
+                  aria-hidden="true"
+                >
+                  {style.emoji}
+                </span>
+                {isSelected && (
+                  <span className="absolute top-3 right-3 flex h-6 w-6 items-center justify-center rounded-full border-2 border-plum bg-candy-butter text-xs font-black text-plum" aria-hidden="true">
+                    ✓
+                  </span>
+                )}
+                <span className="mt-3 block text-xl font-black">{style.label}</span>
+                <span className={`mt-0.5 block text-xs leading-snug font-semibold ${isSelected ? 'text-white/90' : 'text-plum/70'}`}>
                   {style.hint}
                 </span>
               </button>
@@ -86,7 +104,7 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
       </section>
 
       {/* 2. Where and what */}
-      <div className="flex flex-col gap-5 rounded-[2rem] bg-white p-5 shadow-sm ring-1 ring-candy-pink-soft">
+      <section aria-label="Where and what" className="flex flex-col gap-6 rounded-[2rem] border-2 border-plum/10 bg-white p-5">
         <div className="grid grid-cols-2 gap-1 rounded-full bg-cream p-1 ring-1 ring-candy-pink-soft">
           {[
             { id: 'nearby', label: '📍 Nearby' },
@@ -96,6 +114,7 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
               key={option.id}
               type="button"
               onClick={() => setSource(option.id)}
+              aria-pressed={source === option.id}
               className={`min-h-11 rounded-full py-2 text-sm font-extrabold transition ${
                 source === option.id ? 'bg-white text-candy-pink shadow-sm' : 'text-plum/70'
               }`}
@@ -108,13 +127,14 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
         {isNearby ? (
           <>
             <div className="flex flex-col gap-2">
-              <span className="font-extrabold text-plum">Where?</span>
+              <span className="text-base font-black text-plum">Where?</span>
               <LocationPicker value={location} onChange={setLocation} />
             </div>
 
             <label className="flex flex-col gap-2">
-              <span className="font-extrabold text-plum">
-                Search radius: <span className="text-candy-pink">{maxDistanceKm} km</span>
+              <span className="flex items-baseline justify-between text-base font-black text-plum">
+                How far?
+                <span className="rounded-full bg-candy-pink-soft px-2.5 py-0.5 text-sm text-candy-pink-deep">{maxDistanceKm} km</span>
               </span>
               {/* Capped at 10 km: bigger circles = thousands of results = slow free server */}
               <input
@@ -123,8 +143,13 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
                 max="10"
                 value={maxDistanceKm}
                 onChange={(e) => setMaxDistanceKm(Number(e.target.value))}
+                aria-label="Search radius in km"
                 className="candy-range accent-candy-pink"
               />
+              <span className="-mt-1 flex justify-between px-1 text-xs font-semibold text-plum/60" aria-hidden="true">
+                <span>1 km</span>
+                <span>10 km</span>
+              </span>
             </label>
           </>
         ) : (
@@ -136,7 +161,9 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
         )}
 
         <label className="flex flex-col gap-2">
-          <span className="font-extrabold text-plum">Craving (optional)</span>
+          <span className="text-base font-black text-plum">
+            Craving <span className="font-semibold text-plum/60">(optional)</span>
+          </span>
           <input
             type="text"
             placeholder="e.g. mamak, nasi lemak, bubble tea"
@@ -146,45 +173,71 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
           />
           <span className="px-1 text-xs text-plum/70">Separate with commas. Matches any of them.</span>
         </label>
+        <div className="-mt-3 flex flex-wrap gap-2" role="group" aria-label="Quick cravings">
+          {QUICK_CRAVINGS.map((food) => {
+            const isOn = cravingList(cuisineKeyword).includes(food)
+            return (
+              <button
+                key={food}
+                type="button"
+                aria-pressed={isOn}
+                onClick={() => setCuisineKeyword(toggleCraving(cuisineKeyword, food))}
+                className={`min-h-9 rounded-full px-3 text-sm font-bold transition active:scale-95 ${
+                  isOn ? 'bg-candy-pink text-white' : 'bg-cream text-plum/80 ring-1 ring-candy-pink-soft hover:ring-candy-pink/50'
+                }`}
+              >
+                {food}
+              </button>
+            )
+          })}
+        </div>
 
-        {isNearby && (
-          <label className="flex items-center gap-3">
-            <input
-              type="checkbox"
-              checked={hideClosed}
-              onChange={(e) => setHideClosed(e.target.checked)}
-              className="h-5 w-5 accent-candy-pink"
-            />
+        <div className="-mx-1 flex flex-col gap-1 border-t border-candy-pink-soft pt-4">
+          {isNearby && (
+            <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl px-1 py-2">
+              <span>
+                <span className="block font-extrabold text-plum">Hide places scheduled closed</span>
+                <span className="block text-xs text-plum/70">Based on listed hours in Malaysia time. Unknown hours stay.</span>
+              </span>
+              <input type="checkbox" role="switch" checked={hideClosed} onChange={(e) => setHideClosed(e.target.checked)} className="candy-switch" />
+            </label>
+          )}
+
+          <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl px-1 py-2">
             <span>
-              <span className="font-extrabold text-plum">Hide places scheduled closed</span>
-              <span className="block text-xs text-plum/70">Based on listed hours in Malaysia time. Unknown hours stay.</span>
+              <span className="block font-extrabold text-plum">Avoid my recent winners</span>
+              <span className="block text-xs text-plum/70">Skip places that won lately, for some variety.</span>
             </span>
+            <input type="checkbox" role="switch" checked={avoidRecent} onChange={(e) => setAvoidRecent(e.target.checked)} className="candy-switch" />
           </label>
-        )}
-
-        <label className="flex items-center gap-3">
-          <input type="checkbox" checked={avoidRecent} onChange={e => setAvoidRecent(e.target.checked)} className="h-5 w-5 accent-candy-pink" />
-          <span className="font-extrabold text-plum">Avoid my recent winners</span>
-        </label>
-      </div>
+        </div>
+      </section>
 
       {error && <p className="rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-600">{error}<button type="button" onClick={onRetry} className="mt-2 block font-extrabold underline">Retry search</button></p>}
       {previousSearch && <button type="button" onClick={onUsePrevious} className="rounded-2xl bg-white p-3 text-left text-sm ring-1 ring-candy-pink-soft"><span className="block font-extrabold">Reopen previous results: {previousSearch.filters.location?.label}</span><span className="text-xs text-plum/70">Saved {new Date(previousSearch.updatedAt).toLocaleString()} · uses previous settings; map data may be older</span></button>}
 
-      {searchHint && <p role="status" className="text-center text-sm font-semibold text-plum/70">{searchHint}</p>}
-      <button
-        type="submit"
-        disabled={!canSearch}
-        className="mt-auto rounded-full bg-candy-pink py-4 text-lg font-black text-white shadow-lg shadow-candy-pink/30 transition active:scale-95 disabled:opacity-40 disabled:shadow-none"
-      >
-        {submitLabel}
-      </button>
-
       {removedCount > 0 && (
-        <button type="button" onClick={onShowRemoved} className="-mt-2 text-xs font-bold text-plum/70 hover:text-candy-pink">
-          🗑️ {removedCount} hidden place{removedCount === 1 ? '' : 's'} · See the list
+        <button type="button" onClick={onShowRemoved} className="self-center text-xs font-bold text-plum/70 hover:text-candy-pink">
+          🗑️ {removedCount} hidden place{removedCount === 1 ? '' : 's'}: see the list
         </button>
       )}
+
+      {/* Stays on screen while scrolling, so starting is always one tap away. */}
+      <div className="sticky bottom-3 z-10 mt-auto flex flex-col items-center gap-2 pt-2">
+        {searchHint && (
+          <p role="status" className="rounded-full bg-white/95 px-3 py-1.5 text-center text-xs font-semibold text-plum/75 shadow-sm ring-1 ring-candy-pink-soft">
+            {searchHint}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={!canSearch}
+          className="sticker-button w-full rounded-full bg-candy-pink py-4 text-lg font-black text-white hover:bg-candy-pink-deep disabled:bg-[#f1e6eb] disabled:text-plum/55"
+        >
+          {submitLabel}
+        </button>
+      </div>
+
     </form>
   )
 }
