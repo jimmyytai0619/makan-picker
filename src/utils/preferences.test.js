@@ -15,6 +15,11 @@ describe('remembered preferences', () => {
     expect(cleanFilters({ location: { lat: 91, lng: 0, label: 'bad' }, maxDistanceKm: 100, source: 'bad' })).toMatchObject({ location: null, maxDistanceKm: 3, source: 'nearby' })
     expect(cleanFilters(null).location).toBeNull()
   })
+  it('keeps how exact and how old a GPS position is, and drops junk', () => {
+    const gps = { lat: 3.1, lng: 101.7, label: 'My current location', accuracyM: 12, gpsAt: 1000 }
+    expect(cleanFilters({ ...filters, location: gps }).location).toEqual(gps)
+    expect(cleanFilters({ ...filters, location: { ...gps, accuracyM: 'x', gpsAt: null } }).location).toEqual({ lat: 3.1, lng: 101.7, label: 'My current location' })
+  })
   it('handles corrupt or unavailable storage', () => {
     storage('{bad'); expect(readStored('filters', {})).toEqual({})
     vi.stubGlobal('localStorage', { getItem: () => { throw Error('blocked') }, setItem: () => { throw Error('full') } })

@@ -69,9 +69,9 @@ function politely(task) {
 export async function geocode(text) {
   // URLSearchParams builds "?q=...&format=..." and escapes spaces/symbols for us.
   const params = new URLSearchParams({
-    q: text,
+    q: malaysianQuery(text),
     format: 'jsonv2',
-    limit: '5',
+    limit: '10', // ask for more, then put real areas first and keep the best 5
     countrycodes: 'my', // Malaysia only
     'accept-language': 'en',
   })
@@ -87,17 +87,65 @@ export async function geocode(text) {
   return locationCandidates(results)
 }
 
+// Short forms Malaysians type, and spellings the map doesn't know.
+// Whole words only, so "Jln" becomes "Jalan" but "Jlnx" is left alone.
+const MALAYSIAN_WORDS = [
+  [/\bjln\b\.?/gi, 'Jalan'],
+  [/\btmn\b\.?/gi, 'Taman'],
+  [/\bbdr\b\.?/gi, 'Bandar'],
+  [/\b(?:kg|kpg)\b\.?/gi, 'Kampung'],
+  [/\bsg\b\.?/gi, 'Sungai'],
+  [/\blrg\b\.?/gi, 'Lorong'],
+  [/\bgeorgetown\b/gi, 'George Town'],
+]
+
+/** "Jln Alor" -> "Jalan Alor", "Georgetown" -> "George Town". */
+export function malaysianQuery(text) {
+  return MALAYSIAN_WORDS.reduce((query, [pattern, word]) => query.replace(pattern, word), text.trim()).replace(/\s+/g, ' ')
+}
+
+// What kind of result it is decides its order in the list. A suburb or town is
+// what people mean when they type an area; a train station or bus stop with the
+// same name can be 1-3 km away (the "Bangsar" station is in Brickfields).
+const AREA_TYPES = new Set(['suburb', 'neighbourhood', 'quarter', 'residential', 'administrative', 'city', 'town', 'village', 'hamlet', 'city_block', 'borough', 'municipality', 'district', 'county', 'state', 'island', 'locality'])
+const STOP_TYPES = new Set(['station', 'stop', 'bus_stop', 'halt', 'platform', 'stop_position', 'stop_area', 'motorway_junction', 'board', 'bus_station'])
+// Only real areas move up. Everything else keeps the map's own order, which
+// already puts the best match first (a far-away statue named "ss15" in Sabah
+// must not jump ahead of the SS15 station in Subang Jaya).
+const kindRank = (type) => (AREA_TYPES.has(type) ? 0 : 1)
+
+/**
+ * Turns Nominatim's answers into the list the user picks from:
+ * real areas first, then everything else in the map's own order; a station
+ * and its stop with the same name within 300 m, or pieces of one street, are
+ * shown once; at most 5.
+ */
 export function locationCandidates(results) {
   if (!Array.isArray(results)) return []
-  const seen = new Set()
-  return results.flatMap(r => {
-    const lat = Number(r.lat), lng = Number(r.lon)
+  const valid = results.flatMap((r, order) => {
+    const lat = Number(r?.lat), lng = Number(r?.lon)
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || typeof r.display_name !== 'string') return []
-    const key = `${lat.toFixed(5)},${lng.toFixed(5)}`
-    if (seen.has(key)) return []
-    seen.add(key)
-    return [{ lat, lng, label: r.display_name, locationType: r.type?.replaceAll('_', ' ') ?? 'map location' }]
+    const type = typeof r.type === 'string' ? r.type : ''
+    return [{ lat, lng, label: r.display_name, type, rank: kindRank(type), isStop: STOP_TYPES.has(type), order }]
   })
+  valid.sort((a, b) => a.rank - b.rank || a.order - b.order)
+
+  const firstName = (label) => label.split(',')[0].trim().toLocaleLowerCase()
+  const kept = []
+  for (const place of valid) {
+    const duplicate = kept.some((other) =>
+      (other.lat.toFixed(5) === place.lat.toFixed(5) && other.lng.toFixed(5) === place.lng.toFixed(5)) ||
+      // pieces of one street ("Jalan Alor" three times) have the same full name
+      (other.label === place.label && distanceInKm(other, place) <= 1) ||
+      // a station and its stop with the same name
+      (place.isStop && firstName(other.label) === firstName(place.label) && distanceInKm(other, place) <= 0.3))
+    if (!duplicate) kept.push(place)
+  }
+
+  return kept.slice(0, 5).map(({ lat, lng, label, type, isStop }) => ({
+    lat, lng, label,
+    locationType: isStop ? `${type.replaceAll('_', ' ')} · nearby stop, not the area itself` : type ? type.replaceAll('_', ' ') : 'map location',
+  }))
 }
 
 // ---------------------------------------------------------------------------
