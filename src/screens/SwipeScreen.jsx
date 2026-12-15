@@ -24,6 +24,16 @@ import Confetti from '../components/Confetti'
  *   onBack: () => void,
  * }} props
  */
+// The card behind: a little lower, smaller and paler than the top card.
+const BACK_DROP_PX = 20
+const BACK_SCALE = 0.95
+const BACK_OPACITY = 0.7
+const BACK_MS = 280 // same as the top card's fly-away
+/** p = 0: waiting behind · p = 1: exactly where the top card is */
+function backTransform(p) {
+  return `translateY(${BACK_DROP_PX * (1 - p)}px) scale(${BACK_SCALE + (1 - BACK_SCALE) * p})`
+}
+
 export default function SwipeScreen({
   restaurants,
   locationLabel,
@@ -63,6 +73,37 @@ export default function SwipeScreen({
 
   // True right after an undo, so the returning card pops back in instead of just appearing.
   const [cameBack, setCameBack] = useState(false)
+
+  // The card behind grows into place while the top card is dragged or flies away,
+  // so when it becomes the top card it is already full size (no snap).
+  // Changed straight on the element: re-drawing the screen on every finger move would stutter.
+  const backRef = useRef(null)
+  function handleProgress(p, isDragging) {
+    const back = backRef.current
+    if (!back) return
+    back.style.transition = isDragging ? 'none' : `transform ${BACK_MS}ms ease-out, opacity ${BACK_MS}ms ease-out`
+    back.style.transform = backTransform(p)
+    back.style.opacity = String(BACK_OPACITY + (1 - BACK_OPACITY) * p)
+  }
+
+  // The card area never gets shorter while you swipe, and grows smoothly when a
+  // taller card comes, so the buttons under it don't jump up and down.
+  // It also makes room for the card behind, which is drawn on top of the page.
+  const currentRef = useRef(null)
+  const [stackHeight, setStackHeight] = useState(0)
+  useEffect(() => {
+    function measure() {
+      const front = currentRef.current?.offsetHeight ?? 0
+      const back = backRef.current?.offsetHeight ?? 0
+      const needed = Math.max(front, back ? back + BACK_DROP_PX : 0)
+      setStackHeight((height) => (needed > height ? needed : height))
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(measure) // e.g. when the address finishes loading
+    for (const element of [currentRef.current, backRef.current]) if (element) observer.observe(element)
+    return () => observer.disconnect()
+  }, [current?.id, next?.id])
 
   function handleSwiped(direction) {
     setExit(null)
@@ -165,16 +206,19 @@ export default function SwipeScreen({
       </div>
 
       {isNearby && <p className="text-xs font-semibold text-plum/70">{restaurants.length} mapped place{restaurants.length === 1 ? '' : 's'} within {radiusKm} km of {locationLabel}. {restaurants.length === 1 ? 'Only one matches; try clearing your craving or increasing the radius.' : ''}</p>}
-      <div className="relative">
-        {/* The next card peeks out behind, like a real stack */}
+      <div className="relative" style={{ minHeight: stackHeight || undefined, transition: 'min-height 250ms ease-out' }}>
+        {/* The next card peeks out behind, like a real stack. key= gives each place a
+            fresh element, so it always starts small, behind, and fades in. */}
         {next && (
-          <div className="pointer-events-none absolute inset-x-0 top-0 translate-y-5 scale-95 opacity-70" aria-hidden="true">
-            <RestaurantCard restaurant={next} />
+          <div key={next.id} className="pointer-events-none absolute inset-x-0 top-0 animate-fade-in" aria-hidden="true">
+            <div ref={backRef} style={{ transform: backTransform(0), opacity: BACK_OPACITY }}>
+              <RestaurantCard restaurant={next} />
+            </div>
           </div>
         )}
         {/* key= gives every place a brand-new draggable card (and replays the pop after an undo) */}
-        <div key={current.id} className={cameBack ? 'animate-pop' : undefined}>
-          <SwipeableCard onSwipe={handleSwiped} exit={exit}>
+        <div key={current.id} ref={currentRef} className={cameBack ? 'animate-pop' : undefined}>
+          <SwipeableCard onSwipe={handleSwiped} exit={exit} onProgress={handleProgress}>
             <RestaurantCard restaurant={current} />
           </SwipeableCard>
         </div>

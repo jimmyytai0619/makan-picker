@@ -31,6 +31,7 @@
   --animate-steam: steam 2.4s ease-out infinite;
   --animate-score-pop: score-pop 600ms ease-out forwards;
   --animate-pixel-hop: pixel-hop 480ms steps(6) both;
+  --animate-fade-in: fade-in 250ms ease-out both;
 
   /* the pixel bowl jumps in chunky steps, like a real LCD toy */
   @keyframes pixel-hop {
@@ -81,6 +82,16 @@
   }
 
   /* grow in with a little bounce (winner text, buttons) */
+  /* the next swipe card appearing behind the top one */
+  @keyframes fade-in {
+    0% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+
   @keyframes pop {
     0% {
       transform: scale(0.6);

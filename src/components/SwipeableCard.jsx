@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { SWIPE_DISTANCE_PX, swipeDecision } from '../utils/swipe'
+import { releaseVelocity, SPEED_WINDOW_MS, SWIPE_DISTANCE_PX, swipeDecision } from '../utils/swipe'
 
 const EXIT_MS = 280 // how long the fly-away animation takes
 const START_DRAG_PX = 8 // smaller moves are taps, so links inside the card still work
@@ -12,9 +12,12 @@ const START_DRAG_PX = 8 // smaller moves are taps, so links inside the card stil
  *
  * Uses Pointer Events, so the same code works for a finger, a mouse and a pen.
  *
- * @param {{ children: React.ReactNode, onSwipe: (dir: 'left' | 'right') => void, exit?: 'left' | 'right' | null }} props
+ * `onProgress(p, isDragging)` reports how far along a swipe is, from 0 (in the
+ * middle) to 1 (gone), so the card behind can grow into place at the same time.
+ *
+ * @param {{ children: React.ReactNode, onSwipe: (dir: 'left' | 'right') => void, exit?: 'left' | 'right' | null, onProgress?: (p: number, isDragging: boolean) => void }} props
  */
-export default function SwipeableCard({ children, onSwipe, exit = null }) {
+export default function SwipeableCard({ children, onSwipe, exit = null, onProgress }) {
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const [isDragging, setIsDragging] = useState(false)
   const [leaving, setLeaving] = useState(null)
@@ -29,6 +32,7 @@ export default function SwipeableCard({ children, onSwipe, exit = null }) {
   // (Only `direction` matters here; this card is replaced right after.)
   useEffect(() => {
     if (!direction) return undefined
+    onProgress?.(1, false)
     const timer = setTimeout(() => onSwipe(direction), EXIT_MS)
     return () => clearTimeout(timer)
   }, [direction]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -38,10 +42,10 @@ export default function SwipeableCard({ children, onSwipe, exit = null }) {
     dragRef.current = {
       startX: event.clientX,
       startY: event.clientY,
-      startTime: performance.now(),
       pointerId: event.pointerId,
       dx: 0,
       active: false,
+      samples: [{ x: 0, t: performance.now() }], // recent positions, for the speed at release
     }
   }
 
@@ -64,7 +68,11 @@ export default function SwipeableCard({ children, onSwipe, exit = null }) {
     }
 
     drag.dx = dx
+    const now = performance.now()
+    drag.samples.push({ x: dx, t: now })
+    while (drag.samples.length > 2 && now - drag.samples[0].t > SPEED_WINDOW_MS * 2) drag.samples.shift()
     setOffset({ x: dx, y: dy * 0.2 })
+    onProgress?.(Math.min(Math.abs(dx) / SWIPE_DISTANCE_PX, 1), true)
   }
 
   function handlePointerUp() {
@@ -76,15 +84,20 @@ export default function SwipeableCard({ children, onSwipe, exit = null }) {
     justDraggedRef.current = true // the click that follows a drag must not open a link
     setTimeout(() => (justDraggedRef.current = false), 0)
 
-    const decision = swipeDecision(drag.dx, performance.now() - drag.startTime)
+    drag.samples.push({ x: drag.dx, t: performance.now() }) // a finger that stopped before letting go has no speed
+    const decision = swipeDecision(drag.dx, releaseVelocity(drag.samples))
     if (decision) setLeaving(decision)
-    else setOffset({ x: 0, y: 0 }) // spring back to the middle
+    else {
+      setOffset({ x: 0, y: 0 }) // spring back to the middle
+      onProgress?.(0, false)
+    }
   }
 
   function handlePointerCancel() {
     dragRef.current = null
     setIsDragging(false)
     setOffset({ x: 0, y: 0 })
+    onProgress?.(0, false)
   }
 
   function handleClickCapture(event) {
@@ -107,7 +120,8 @@ export default function SwipeableCard({ children, onSwipe, exit = null }) {
   return (
     <div
       className="relative cursor-grab touch-pan-y select-none active:cursor-grabbing"
-      style={{ transform, transition: isDragging ? 'none' : `transform ${EXIT_MS}ms ease-out` }}
+      // Flying away it also fades, so on a wide screen it never hangs half-visible beside the app.
+      style={{ transform, opacity: direction ? 0 : 1, transition: isDragging ? 'none' : `transform ${EXIT_MS}ms ease-out, opacity ${EXIT_MS}ms ease-in` }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
