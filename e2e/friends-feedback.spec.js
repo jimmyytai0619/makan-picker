@@ -124,3 +124,34 @@ test('GPS: a rough or old saved position shows a warning', async ({ page }) => {
   await expect(page.getByText(/within about 1\.8 km/)).toBeVisible()
   await expect(page.getByText(/may be old/)).toBeVisible()
 })
+
+test('swiping is steady: the buttons stay put and the card behind grows into place', async ({ page }) => {
+  const rich = { cuisine: 'malaysian;chinese;noodle', opening_hours: 'Mo-Fr 07:00-15:00; Sa,Su 08:00-14:00', website: 'https://example.com', 'addr:street': 'Jalan Desa' }
+  const mixed = [['Short A', {}], ['A Much Longer Restaurant Name That Wraps Over Lines', rich], ['Short C', {}], ['Rich D', rich]]
+    .map(([name, extra], i) => ({ type: 'node', id: 900 + i, lat: 3.1016 + i * 0.0003, lon: 101.6852, tags: { name, amenity: 'restaurant', ...extra } }))
+  await mockMap(page)
+  await page.route('**/api/places?**', route => route.fulfill({ json: { elements: mixed } }))
+  await page.goto('/')
+  await selectLocation(page)
+  await page.getByRole('button', { name: 'Start swiping 💘' }).click()
+  await expect(page.getByText('1 / 4')).toBeVisible()
+  const likeY = () => page.getByRole('button', { name: 'Like', exact: true }).evaluate(b => Math.round(b.getBoundingClientRect().top + window.scrollY))
+  const first = await likeY()
+
+  // Halfway through a drag, the card behind is already growing.
+  const box = await page.locator('.cursor-grab').boundingBox()
+  await page.mouse.move(box.x + box.width / 2, box.y + 100)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 50, box.y + 100, { steps: 5 })
+  const back = page.locator('[aria-hidden="true"].pointer-events-none.absolute > div')
+  await expect(back).toHaveAttribute('style', /scale\(0\.97/)
+  await page.mouse.move(box.x + box.width / 2 + 160, box.y + 100, { steps: 5 })
+  await page.mouse.up()
+
+  for (const n of [2, 3, 4]) {
+    if (n > 2) await page.getByRole('button', { name: 'Skip', exact: true }).click()
+    await expect(page.getByText(`${n} / 4`)).toBeVisible()
+    await page.waitForTimeout(350)
+    expect(await likeY()).toBe(first)
+  }
+})
