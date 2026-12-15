@@ -139,7 +139,7 @@ export default function LocationPicker({ value, onChange }) {
                 className="w-full px-4 py-3 text-left font-semibold text-plum hover:bg-candy-pink-soft/60"
               >
                 <span className="block">{r.label}</span>
-                <span className="block text-xs font-normal text-plum/70">{r.locationType}{r.locationType === 'bus stop' ? ' · nearby stop, not the building itself' : ''}</span>
+                <span className="block text-xs font-normal text-plum/70">{r.locationType}</span>
               </button>
             </li>
           ))}

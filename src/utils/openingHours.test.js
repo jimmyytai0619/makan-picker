@@ -18,3 +18,12 @@ it('keeps missing, invalid and unsupported holiday schedules unknown', async () 
   const places = await addOpenStatus([{ openingHours: null }, { openingHours: 'garbage' }, { openingHours: 'Mo-Su 10:00-22:00; PH off' }])
   expect(places.map(p => p.openStatus)).toEqual(['unknown', 'unknown', 'unknown'])
 })
+it('late-night places open past midnight (e.g. a mamak 18:00-03:00) are open at 1 am Malaysia time', async () => {
+  // Tuesday 17:00 UTC = Wednesday 01:00 in Malaysia, still inside Tuesday's 18:00-03:00.
+  const now = new Date('2026-10-06T17:00:00Z')
+  const [open] = await addOpenStatus([{ openingHours: 'Mo-Su 18:00-03:00' }], now)
+  expect(open.openStatus).toBe('open')
+  // 04:00 Malaysia time: closed.
+  const [closed] = await addOpenStatus([{ openingHours: 'Mo-Su 18:00-03:00' }], new Date('2026-10-06T20:00:00Z'))
+  expect(closed.openStatus).toBe('closed')
+})

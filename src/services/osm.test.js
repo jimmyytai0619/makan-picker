@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { locationCandidates, searchNearbyPlaces } from './osm'
+import { locationCandidates, malaysianQuery, searchNearbyPlaces } from './osm'
 
 // A fake server answer, shaped like what fetch() gives back.
 const answer = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body })
@@ -109,6 +109,90 @@ it('keeps similarly named landmarks distinct and exposes the location type', () 
   ])
   expect(candidates).toHaveLength(2)
   expect(candidates[0].label).toContain('Taman Desa')
-  expect(candidates[0].locationType).toBe('bus stop')
+  expect(candidates[0].locationType).toBe('bus stop · nearby stop, not the area itself')
   expect(candidates[1].label).toContain('Damansara')
+})
+
+// Real answers from Nominatim (15 Dec 2026), trimmed to what matters.
+describe('Malaysian area search', () => {
+  it('lists the real area before a station with the same name (Bangsar station is in Brickfields)', () => {
+    const list = locationCandidates([
+      { lat: '3.1276', lon: '101.6791', type: 'station', display_name: 'Bangsar, Jalan Ang Seng, Brickfields, Kuala Lumpur, 59000, Malaysia' },
+      { lat: '3.12762', lon: '101.67912', type: 'stop', display_name: 'Bangsar, Jalan Bangsar, Bangsar, Kuala Lumpur, 59000, Malaysia' },
+      { lat: '3.1308', lon: '101.6694', type: 'suburb', display_name: 'Bangsar, Kuala Lumpur, 59100, Malaysia' },
+    ])
+    expect(list.map((c) => c.label)).toEqual([
+      'Bangsar, Kuala Lumpur, 59100, Malaysia',
+      'Bangsar, Jalan Ang Seng, Brickfields, Kuala Lumpur, 59000, Malaysia',
+    ])
+    expect(list[0]).toMatchObject({ lat: 3.1308, lng: 101.6694, locationType: 'suburb' })
+  })
+
+  it('keeps both real Cheras areas (Kuala Lumpur and near Kajang), areas first', () => {
+    const list = locationCandidates([
+      { lat: '3.0992', lon: '101.7374', type: 'administrative', display_name: 'Cheras, Kuala Lumpur, Malaysia' },
+      { lat: '3.1126', lon: '101.7143', type: 'station', display_name: 'Cheras, Jalan Jelawat 1, Bandar Sri Permaisuri, Cheras, Kuala Lumpur, 51020, Malaysia' },
+      { lat: '3.1128', lon: '101.7143', type: 'stop', display_name: 'Cheras, Maju Expressway, Bandar Sri Permaisuri, Kuala Lumpur, 55720, Malaysia' },
+      { lat: '3.0731', lon: '101.7627', type: 'suburb', display_name: 'Cheras, Kajang Municipal Council, Hulu Langat, Selangor, 43200, Malaysia' },
+    ])
+    expect(list.map((c) => c.label)).toEqual([
+      'Cheras, Kuala Lumpur, Malaysia',
+      'Cheras, Kajang Municipal Council, Hulu Langat, Selangor, 43200, Malaysia',
+      'Cheras, Jalan Jelawat 1, Bandar Sri Permaisuri, Cheras, Kuala Lumpur, 51020, Malaysia',
+    ])
+  })
+
+  it('never keeps a far-away place just because it has the same name', () => {
+    const list = locationCandidates([
+      { lat: '3.0757', lon: '101.5862', type: 'station', display_name: 'SS15, Persiaran Jengka, Subang Jaya, Selangor, Malaysia' },
+      { lat: '5.124', lon: '118.1609', type: 'artwork', display_name: 'ss15, Jalan Sandakan-Lahad Datu, Lahad Datu, Sabah, Malaysia' },
+    ])
+    // Both stay (they are 1,800 km apart), the map's best match stays first,
+    // and the full name shows which state each is in.
+    expect(list).toHaveLength(2)
+    expect(list[0].label).toContain('Subang Jaya')
+    expect(list.some((c) => c.label.includes('Selangor'))).toBe(true)
+    expect(list.some((c) => c.label.includes('Sabah'))).toBe(true)
+  })
+
+  it('shows one street once, even when the map has it in pieces (Jalan Alor)', () => {
+    const list = locationCandidates([
+      { lat: '3.1455', lon: '101.7085', type: 'marketplace', display_name: 'Jalan Alor - Night Market, Bukit Bintang, Kuala Lumpur, 50200, Malaysia' },
+      { lat: '3.1457', lon: '101.7086', type: 'living_street', display_name: 'Jalan Alor, Bukit Bintang, Kuala Lumpur, 50200, Malaysia' },
+      { lat: '3.1446', lon: '101.7078', type: 'unclassified', display_name: 'Jalan Alor, Bukit Bintang, Kuala Lumpur, 50200, Malaysia' },
+    ])
+    expect(list.map((c) => c.label)).toEqual([
+      'Jalan Alor - Night Market, Bukit Bintang, Kuala Lumpur, 50200, Malaysia',
+      'Jalan Alor, Bukit Bintang, Kuala Lumpur, 50200, Malaysia',
+    ])
+  })
+
+  it('shows at most 5 choices', () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({ lat: String(3 + i), lon: '101', type: 'suburb', display_name: `Place ${i}, Malaysia` }))
+    expect(locationCandidates(many)).toHaveLength(5)
+  })
+})
+
+describe('malaysianQuery', () => {
+  it('expands the short forms Malaysians type', () => {
+    expect(malaysianQuery('Jln Alor')).toBe('Jalan Alor')
+    expect(malaysianQuery('tmn connaught')).toBe('Taman connaught')
+    expect(malaysianQuery('Bdr Sunway')).toBe('Bandar Sunway')
+    expect(malaysianQuery('Kg Baru')).toBe('Kampung Baru')
+    expect(malaysianQuery('Kpg. Baru')).toBe('Kampung Baru')
+    expect(malaysianQuery('Sg Buloh')).toBe('Sungai Buloh')
+    expect(malaysianQuery('Lrg 3')).toBe('Lorong 3')
+  })
+
+  it('fixes "Georgetown", which the map otherwise matches to a hospital', () => {
+    expect(malaysianQuery('Georgetown')).toBe('George Town')
+    expect(malaysianQuery('georgetown penang')).toBe('George Town penang')
+  })
+
+  it('leaves normal names and words that only contain a short form alone', () => {
+    expect(malaysianQuery('SS15')).toBe('SS15')
+    expect(malaysianQuery('Kingsgate')).toBe('Kingsgate')
+    expect(malaysianQuery('Sgx Tmnx')).toBe('Sgx Tmnx')
+    expect(malaysianQuery('  Mid   Valley ')).toBe('Mid Valley')
+  })
 })
