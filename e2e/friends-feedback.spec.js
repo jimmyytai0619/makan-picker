@@ -94,3 +94,33 @@ test('reopening previous results keeps your picks', async ({ page }) => {
   await expect(page.getByText('1 / 2')).toBeVisible()
   await expect(page.getByRole('button', { name: 'See my picks (1)' })).toBeVisible()
 })
+
+test('GPS: searches around the exact phone position and says how exact it is', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation'])
+  await context.setGeolocation({ latitude: 3.10153, longitude: 101.68515, accuracy: 12 })
+  await mockMap(page)
+  let asked
+  await page.route('**/api/places?**', route => { asked = new URL(route.request().url()); return route.fulfill({ json: { elements } }) })
+  await page.goto('/')
+  await page.getByRole('button', { name: '📍 Use my current location' }).click()
+  await expect(page.getByText('📍 My GPS position')).toBeVisible()
+  await expect(page.getByText(/Accurate to about 12 m · taken just now/)).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.getByRole('slider').fill('1')
+  await page.getByRole('button', { name: 'Start swiping 💘' }).click()
+  await expect(page.getByRole('heading', { name: 'Faber Cafe' })).toBeVisible()
+  // The search centre is rounded to 4 decimals (about 10 m); the server adds a 20 m margin for that.
+  expect(Math.abs(Number(asked.searchParams.get('lat')) - 3.10153)).toBeLessThan(0.0001)
+  expect(Math.abs(Number(asked.searchParams.get('lng')) - 101.68515)).toBeLessThan(0.0001)
+  // Faber Cafe is at 3.1016, 101.6852: 9.6 m from the phone, shown as "10 m".
+  await expect(page.getByText(/(^|\s)10 m straight-line/)).toBeVisible()
+})
+
+test('GPS: a rough or old saved position shows a warning', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('makan-picker:filters', JSON.stringify({
+    location: { lat: 3.1015, lng: 101.6851, label: 'My current location', accuracyM: 1800, gpsAt: Date.now() - 3 * 3600_000 },
+  })))
+  await page.goto('/')
+  await expect(page.getByText(/within about 1\.8 km/)).toBeVisible()
+  await expect(page.getByText(/may be old/)).toBeVisible()
+})

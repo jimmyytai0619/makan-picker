@@ -7,6 +7,10 @@ describe('formatDistance', () => {
     expect(formatDistance(0.999)).toBe('999 m')
   })
 
+  it('never shows "1000 m": just under 1 km rounds up to km', () => {
+    expect(formatDistance(0.9996)).toBe('1.0 km')
+  })
+
   it('shows km with one decimal from 1 km', () => {
     expect(formatDistance(1)).toBe('1.0 km')
     expect(formatDistance(1.26)).toBe('1.3 km')

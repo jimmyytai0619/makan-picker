@@ -16,7 +16,7 @@ export function cleanFilters(value) {
     ...DEFAULT_FILTERS,
     playStyle: f.playStyle === 'roulette' ? 'roulette' : 'swipe',
     source: f.source === 'saved' ? 'saved' : 'nearby',
-    location: location && Number.isFinite(location.lat) && Math.abs(location.lat) <= 90 && Number.isFinite(location.lng) && Math.abs(location.lng) <= 180 && typeof location.label === 'string' ? { lat: location.lat, lng: location.lng, label: location.label, ...(typeof location.locationType === 'string' ? { locationType: location.locationType } : {}) } : null,
+    location: location && Number.isFinite(location.lat) && Math.abs(location.lat) <= 90 && Number.isFinite(location.lng) && Math.abs(location.lng) <= 180 && typeof location.label === 'string' ? { lat: location.lat, lng: location.lng, label: location.label, ...(typeof location.locationType === 'string' ? { locationType: location.locationType } : {}), ...(Number.isFinite(location.accuracyM) ? { accuracyM: location.accuracyM } : {}), ...(Number.isFinite(location.gpsAt) ? { gpsAt: location.gpsAt } : {}) } : null,
     maxDistanceKm: Number.isInteger(f.maxDistanceKm) && f.maxDistanceKm >= 1 && f.maxDistanceKm <= 10 ? f.maxDistanceKm : 3,
     cuisineKeyword: typeof f.cuisineKeyword === 'string' ? f.cuisineKeyword : '',
     hideClosed: f.hideClosed === true,

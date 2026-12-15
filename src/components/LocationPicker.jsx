@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { geocode } from '../services/osm'
 import { googleMapsPlaceUrl, shortPlaceLabel } from '../utils/address'
-import { getCurrentPosition } from '../utils/geo'
+import { getCurrentPosition, gpsWarnings } from '../utils/geo'
+import { formatDistance, formatTimeAgo } from '../utils/format'
 
 /**
  * Lets the user choose WHERE to search: type an area, or use GPS.
@@ -40,7 +41,7 @@ export default function LocationPicker({ value, onChange }) {
     setError(null)
     try {
       const position = await getCurrentPosition()
-      onChange({ ...position, label: 'My current location' })
+      onChange({ ...position, label: 'My current location', gpsAt: Date.now() })
       setResults([])
     } catch (err) {
       setError(err.message)
@@ -63,8 +64,16 @@ export default function LocationPicker({ value, onChange }) {
     return (
       <div className="flex flex-col gap-2 rounded-2xl bg-candy-pink-soft/60 p-3">
         <span className="block font-bold text-plum" title={isGps ? undefined : value.label}>
-          📍 {isGps ? 'Last selected GPS position' : shortPlaceLabel(value.label)}
+          📍 {isGps ? 'My GPS position' : shortPlaceLabel(value.label)}
         </span>
+        {isGps && (
+          <span className="block text-xs font-semibold text-plum/70">
+            {[Number.isFinite(value.accuracyM) ? `Accurate to about ${formatDistance(value.accuracyM / 1000)}` : null, Number.isFinite(value.gpsAt) ? `taken ${formatTimeAgo(value.gpsAt)}` : null].filter(Boolean).join(' · ')}
+          </span>
+        )}
+        {isGps && gpsWarnings(value).map((warning) => (
+          <span key={warning} role="alert" className="block rounded-xl bg-candy-butter px-3 py-2 text-xs font-bold text-plum">⚠️ {warning}</span>
+        ))}
         <span className="block text-xs font-semibold text-plum/70">Check the pin before starting, especially for similarly named places.</span>
         <div className="flex items-center gap-3">
           <a href={googleMapsPlaceUrl(value)} target="_blank" rel="noreferrer" aria-label={`Check the pin for ${value.label}`} className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-candy-pink-deep shadow-sm">Check pin ↗</a>
