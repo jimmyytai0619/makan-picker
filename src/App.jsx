@@ -168,7 +168,8 @@ export default function App() {
     setFilters(previousSearch.filters)
     const excludedIds = previousSearch.filters.avoidRecent ? recent.map(p => p.id) : []
     setExcludedRecentIds(excludedIds)
-    setLikedRestaurants([])
+    // Picks are kept: they came from these same results, and clearing them
+    // here used to throw them away without asking.
     setSwipeIndex(0)
     setSwipeHistory([])
     setResultsUpdatedAt(previousSearch.updatedAt)

@@ -92,3 +92,26 @@ export function pickForWheel(places, max = WHEEL_MAX, random = Math.random) {
 export function truncateLabel(text, maxChars) {
   return text.length <= maxChars ? text : `${text.slice(0, maxChars - 1).trimEnd()}…`
 }
+
+// Words many stall and shop names start with. On a thin wheel slice they use
+// up the space, so "Restoran Mak Cik Siti" and "Restoran Mak Cik Senah" both
+// became "Restoran M…". The full name is still shown when the wheel stops.
+const COMMON_FIRST_WORDS = /^(restoran|restaurant|kedai makan|kedai|warung|gerai)\s+/i
+const LETTER_WIDTH = 0.65 // a bold letter is about 0.65 × the font size wide
+
+/**
+ * The name to write on a wheel slice, and its font size: leaves out a common
+ * first word, shrinks the text (to 70% at most) so more of the name fits,
+ * and only then cuts it with "…".
+ *
+ * @param {string} name
+ * @param {number} fontSize  the wheel's normal font size
+ * @param {number} space     how long a name may be, in the same units
+ */
+export function wheelLabel(name, fontSize, space) {
+  const short = name.replace(COMMON_FIRST_WORDS, '')
+  const text = short.length >= 3 ? short : name
+  const fitSize = space / (text.length * LETTER_WIDTH)
+  const size = Math.min(fontSize, Math.max(fontSize * 0.7, fitSize))
+  return { text: truncateLabel(text, Math.floor(space / (size * LETTER_WIDTH))), fontSize: size }
+}

@@ -8,6 +8,7 @@ import {
   pocketColor,
   targetRotation,
   truncateLabel,
+  wheelLabel,
 } from './roulette'
 
 describe('targetRotation', () => {
@@ -92,5 +93,32 @@ describe('isLabelUpsideDown', () => {
     // Half a turn later, the left and right halves have swapped.
     expect([0, 1, 2, 3].map((i) => isLabelUpsideDown(i, 4, 180))).toEqual([true, true, false, false])
     expect(isLabelUpsideDown(0, 4, 360 * 5)).toBe(false)
+  })
+})
+
+describe('wheelLabel', () => {
+  it('leaves out a common first word so similar places look different', () => {
+    const siti = wheelLabel('Restoran Mak Cik Siti', 7.5, 54).text
+    const senah = wheelLabel('Restoran Mak Cik Senah', 7.5, 54).text
+    expect(siti).toBe('Mak Cik Siti')
+    expect(senah).toBe('Mak Cik Senah')
+  })
+
+  it('shrinks the text a little before cutting it', () => {
+    const label = wheelLabel('Mak Cik Senah', 7.5, 54)
+    expect(label.fontSize).toBeLessThan(7.5)
+    expect(label.text).toBe('Mak Cik Senah')
+  })
+
+  it('keeps short names at the normal size', () => {
+    expect(wheelLabel('Mixue', 7.5, 54)).toEqual({ text: 'Mixue', fontSize: 7.5 })
+  })
+
+  it('keeps the whole name when the rest would be too short', () => {
+    expect(wheelLabel('Kedai A', 7.5, 54).text).toBe('Kedai A')
+  })
+
+  it('still cuts very long names with …', () => {
+    expect(wheelLabel('Char Kway Teow Lorong Tiga Penang Asli', 7.5, 54).text).toMatch(/…$/)
   })
 })
