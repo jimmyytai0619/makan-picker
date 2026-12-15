@@ -39,16 +39,29 @@
 
 ```mermaid
 flowchart LR
-  A[React app<br/>in the browser] -->|"Cheras" → coordinates| N[Nominatim<br/>OSM address search]
+  A[React app<br/>in the browser] -->|"SS15" → coordinates| N[Nominatim<br/>OSM address search]
   A -->|/api/places| P[Vercel function<br/>api/places.js]
-  P -->|query| O[Overpass<br/>OSM place search]
-  P -.->|if busy| M[Backup mirror]
-  A --> L[(Browser storage<br/>settings, previous results,<br/>hidden places and Library)]
+  P -->|1st| O[Overpass<br/>3 free mirrors]
+  P -.->|if all 3 fail| G[Geoapify<br/>backup]
+  A -->|Google sign-in,<br/>saved lists| S[(Supabase<br/>Auth + Postgres)]
+  A --> L[(Phone storage<br/>search settings,<br/>current picks, game score)]
+  K[GitHub Action<br/>every day] -.->|keeps awake| S
 ```
 
+| Part | Tool | Why |
+|---|---|---|
+| Screens | React 19 + Vite | Fast to build, made of small reusable pieces |
+| Styling | Tailwind CSS v4 | Quick, consistent design |
+| Backend | One Vercel serverless function | No server to look after; free plan |
+| Map data | OpenStreetMap (Nominatim, Overpass) + Geoapify backup | Free, no Google bill |
+| Accounts | Supabase (Google sign-in, Postgres, Row Level Security) | Each person can only read and change their own rows |
+| Testing | Vitest (unit) + Playwright (phone-sized browser) | Both run on every pull request |
+| Deploy | GitHub → Vercel | A merged pull request is live in about a minute |
+
 - **Why a server in the middle?** Overpass rejects browser requests from the live site, but accepts server ones. The
-  function also checks every input, tries a backup mirror when the main server is busy, and lets Vercel's CDN
-  cache answers for a day, so repeat searches are instant.
+  function also checks every input, tries the next mirror when one is busy, and lets Vercel's CDN
+  cache answers for a day, so repeat searches are instant. If all three free Overpass mirrors fail, it asks Geoapify,
+  which serves the same OpenStreetMap places.
 - **Accounts:** "Sign in with Google" (Supabase Auth). Favourites, saved cafes, hidden places and recent winners are stored in the person's account (`user_places` table), so they follow them to any device. Row Level Security means each person can only read and change their own rows. Signed out, everything still works except saving. Lists kept on a phone before accounts existed are copied into the account at the first sign-in.
 - **The roulette is honest:** the winner is picked first, then the exact rotation is calculated so the wheel stops on it.
   Tests check every wheel size from 1 to 25 and every pocket.
@@ -57,7 +70,7 @@ flowchart LR
 
 | Decision | Why | Trade-off |
 |---|---|---|
-| OpenStreetMap, not Google Places | Free, no credit card | No ratings or photos; the map rarely knows when a place closes (hence the shared removed list) |
+| OpenStreetMap, not Google Places | Free, no credit card | No ratings or photos; the map rarely knows when a place closes (hence "Hide for me") |
 | Geoapify as the last backup | In Nov 2026 all three free Overpass servers failed at once; Geoapify serves the same OSM data (same place ids) | Needs a free API key (`GEOAPIFY_API_KEY` in Vercel); free plan is 3,000 credits/day and asks for a "Powered by Geoapify" credit |
 | Keep-alive job for Supabase | The free plan pauses a quiet database after ~1 week | A GitHub Actions run every day (`.github/workflows/keep-supabase-awake.yml`) |
 | Own `/api/places` server function | Overpass blocks the live site's browser requests | A little more code, but also caching and a fallback |
@@ -67,11 +80,11 @@ flowchart LR
 ## Tech
 
 React 19 · Vite · Tailwind CSS v4 · Vercel (hosting + serverless functions) · Supabase (Postgres) ·
-OpenStreetMap (Nominatim + Overpass, Geoapify as backup) · Vitest · GitHub Actions
+OpenStreetMap (Nominatim + Overpass, Geoapify as backup) · Vitest · Playwright · GitHub Actions
 
 ## Engineering highlights
 
-- **Automated tests** (Vitest), run by GitHub Actions on every pull request; Vercel builds a preview for each PR
+- **Automated tests** (Vitest unit tests and Playwright browser tests on a phone-sized screen), run by GitHub Actions on every pull request; Vercel builds a preview for each PR
 - Every change goes through a branch, a pull request, the checks, a merge, and then a check of the **live** site
 - Server input validation, safe links only (no `javascript:` URLs from map data), and no secrets in the browser
 - Polite use of free services: a queue for Nominatim (max 1 request per second), caching, and only one retry when busy
