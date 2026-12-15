@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatOsmAddress, formatReverseAddress, googleMapsPlaceUrl, safeWebsiteUrl } from './address'
+import { formatOsmAddress, formatReverseAddress, googleMapsPlaceUrl, safeWebsiteUrl, shortPlaceLabel } from './address'
 
 describe('formatOsmAddress', () => {
   it('builds "number street, postcode city"', () => {
@@ -74,5 +74,24 @@ describe('safeWebsiteUrl', () => {
     expect(safeWebsiteUrl('javascript:alert(1)')).toBeNull()
     expect(safeWebsiteUrl('not a website')).toBeNull()
     expect(safeWebsiteUrl(null)).toBeNull()
+  })
+})
+
+describe('shortPlaceLabel', () => {
+  it('keeps the first two parts and the state of a long Nominatim name', () => {
+    expect(shortPlaceLabel('SS15, Persiaran Jengka, Pusat Bandar Subang Jaya, Subang Jaya City Council, Petaling, Selangor, 47500, Malaysia'))
+      .toBe('SS15, Persiaran Jengka, Selangor')
+  })
+
+  it('drops the postcode and country from a short name', () => {
+    expect(shortPlaceLabel('Cheras, Kuala Lumpur, 56000, Malaysia')).toBe('Cheras, Kuala Lumpur')
+  })
+
+  it('leaves a name without commas alone', () => {
+    expect(shortPlaceLabel('My current location')).toBe('My current location')
+  })
+
+  it('handles a missing label', () => {
+    expect(shortPlaceLabel(null)).toBe('')
   })
 })

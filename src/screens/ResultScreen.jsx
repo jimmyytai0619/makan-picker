@@ -3,16 +3,20 @@ import Confetti from '../components/Confetti'
 
 /**
  * The winner! With directions in Google Maps or Waze.
+ * mode="view" is for opening a saved place from the Library: same card and
+ * directions, but no "you're eating here" celebration, since nothing was picked.
  *
  * @param {{
  *   restaurant: import('../models').Restaurant | null,
  *   onBack?: () => void,
  *   onRemove?: () => void,
  *   onStartOver: () => void,
+ *   mode?: 'winner' | 'view',
  * }} props
  */
-export default function ResultScreen({ restaurant, isFavourite, onFavourite, onBack, onRemove, onStartOver, onShowLibrary }) {
+export default function ResultScreen({ restaurant, isFavourite, onFavourite, onBack, onRemove, onStartOver, onShowLibrary, mode = 'winner' }) {
   if (!restaurant) return null // safety net; shouldn't happen in normal flow
+  const isWinner = mode === 'winner'
 
   const hasCoords = restaurant.lat != null && restaurant.lng != null
 
@@ -27,22 +31,22 @@ export default function ResultScreen({ restaurant, isFavourite, onFavourite, onB
 
   return (
     <div className="relative flex flex-1 flex-col gap-5">
-      <Confetti />
+      {isWinner && <Confetti />}
 
       {onBack && (
         <button
           onClick={onBack}
           className="self-start rounded-full bg-white px-4 py-2 text-sm font-extrabold text-plum shadow-sm ring-1 ring-candy-pink-soft"
         >
-          ← Back
+          {isWinner ? '← Back' : '← Back to Library'}
         </button>
       )}
 
-      <p className="animate-pop text-center text-2xl font-black text-plum">Today you're eating at… 🎉</p>
+      {isWinner && <p className="animate-pop text-center text-2xl font-black text-plum">Today you're eating at… 🎉</p>}
 
       <button onClick={onFavourite} aria-pressed={isFavourite} className="rounded-full bg-white py-3 font-extrabold text-candy-pink">{isFavourite ? '★ Saved to favourites' : '☆ Save favourite'}</button>
 
-      {onShowLibrary && <button onClick={onShowLibrary} className="text-sm font-bold text-candy-pink">Open saved places in Library →</button>}
+      {isWinner && onShowLibrary && <button onClick={onShowLibrary} className="text-sm font-bold text-candy-pink">Open saved places in Library →</button>}
 
       <RestaurantCard restaurant={restaurant} />
 
@@ -65,12 +69,12 @@ export default function ResultScreen({ restaurant, isFavourite, onFavourite, onB
             🚗 Waze
           </a>
         </div>
-        <button
+        {isWinner && <button
           onClick={onStartOver}
           className="rounded-full bg-white py-3 font-extrabold text-plum shadow-sm ring-1 ring-candy-pink-soft transition active:scale-95"
         >
           ↺ Start over
-        </button>
+        </button>}
         {/* People often only find out it closed when they check Google Maps, so let them remove it here too. */}
         {onRemove && restaurant.category !== 'saved' && (
           <button

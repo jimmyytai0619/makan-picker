@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Confetti from '../components/Confetti'
-import { pocketAngle, pocketColor, SPIN_DURATION_MS, targetRotation, truncateLabel } from '../utils/roulette'
+import { isLabelUpsideDown, pocketAngle, pocketColor, SPIN_DURATION_MS, targetRotation, wheelLabel } from '../utils/roulette'
 
 // The wheel is drawn in SVG, in a 200 × 200 box with (0, 0) in the middle.
 const RIM_RADIUS = 97 // pink outer ring
@@ -73,7 +73,6 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
   const angle = count > 0 ? pocketAngle(count) : 360
   const fontSize = Math.min(7.5, Math.max(4, ((2 * Math.PI * 55) / Math.max(count, 1)) * 0.5))
   const labelSpace = POCKET_RADIUS - 6 - (HUB_RADIUS + 6)
-  const maxChars = Math.floor(labelSpace / (fontSize * 0.65)) // ~0.65 × font size per bold letter
 
   function spin() {
     if (isSpinning || count === 0) return
@@ -176,23 +175,30 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
                 <path d={pocketPath(winnerIndex, count)} fill="white" opacity="0.45" stroke="#e8487f" strokeWidth="2.5" />
               ))}
 
-            {/* Names: each one runs from the centre towards the rim */}
-            {candidates.map((place, i) => (
+            {/* Names: each one lies along its pocket, with its end at the rim.
+                On the left half of the wheel the name is turned 180° so it never
+                reads upside down. `rotation` is where the wheel will STOP, so the
+                names flip once while the wheel is still a blur, then land upright. */}
+            {candidates.map((place, i) => {
+              const flip = isLabelUpsideDown(i, count, rotation)
+              const label = wheelLabel(place.name, fontSize, labelSpace)
+              return (
               <g key={`label-${place.id}`} transform={`rotate(${(i + 0.5) * angle})`}>
                 <text
-                  x={POCKET_RADIUS - 6}
+                  x={flip ? -(POCKET_RADIUS - 6) : POCKET_RADIUS - 6}
                   y={0}
-                  transform="rotate(-90)"
-                  textAnchor="end"
+                  transform={flip ? 'rotate(90)' : 'rotate(-90)'}
+                  textAnchor={flip ? 'start' : 'end'}
                   dominantBaseline="central"
                   fill={LABEL_COLOR}
-                  fontSize={fontSize}
+                  fontSize={label.fontSize}
                   fontWeight="800"
                 >
-                  {truncateLabel(place.name, maxChars)}
+                  {label.text}
                 </text>
               </g>
-            ))}
+              )
+            })}
 
             <circle r={HUB_RADIUS + 3} fill="white" stroke="#ffb8cc" strokeWidth="3" />
           </svg>
@@ -240,7 +246,7 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
         {hasLanded && (
           <button
             onClick={() => onPicked(winner)}
-            className="order-first animate-pop rounded-full bg-candy-pink py-4 text-lg font-black text-white shadow-lg shadow-candy-pink/30 transition active:scale-95"
+            className="order-first animate-pop rounded-full bg-candy-pink px-6 py-4 text-lg leading-snug font-black text-white shadow-lg shadow-candy-pink/30 transition active:scale-95"
           >
             Go with {winner.name} →
           </button>

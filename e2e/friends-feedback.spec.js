@@ -81,3 +81,16 @@ test('busy search shows retry, and a one-result search explains the limitation',
   await expect(page.getByText(/Only one matches; try clearing/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Damansara Cafe' })).toHaveCount(0)
 })
+
+test('reopening previous results keeps your picks', async ({ page }) => {
+  await mockMap(page)
+  await page.goto('/')
+  await selectLocation(page)
+  await page.getByRole('button', { name: 'Start swiping 💘' }).click()
+  await page.getByRole('button', { name: 'Like', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'See my picks (1)' })).toBeVisible()
+  await page.getByRole('button', { name: '← Filters' }).click()
+  await page.getByRole('button', { name: /^Reopen previous results/ }).click()
+  await expect(page.getByText('1 / 2')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'See my picks (1)' })).toBeVisible()
+})

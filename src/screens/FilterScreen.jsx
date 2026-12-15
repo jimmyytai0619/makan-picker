@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import LocationPicker from '../components/LocationPicker'
+import { shortPlaceLabel } from '../utils/address'
 
 const PLAY_STYLES = [
   { id: 'swipe', emoji: '👆', label: 'Swipe', hint: 'Yum or nope, then see your picks', tint: 'bg-candy-butter' },
@@ -33,7 +34,7 @@ const inputClass =
  *   onShowRemoved: () => void,
  * }} props
  */
-export default function FilterScreen({ initialFilters, savedCount, removedCount, isSearching, error, onSearch, onShowRemoved, onFiltersChange, onRetry, previousSearch, onUsePrevious }) {
+export default function FilterScreen({ initialFilters, signedIn = false, recentCount = 0, savedCount, removedCount, isSearching, error, onSearch, onShowRemoved, onFiltersChange, onRetry, previousSearch, onUsePrevious }) {
   const [playStyle, setPlayStyle] = useState(initialFilters.playStyle)
   const [source, setSource] = useState(initialFilters.source)
   const [location, setLocation] = useState(initialFilters.location)
@@ -203,18 +204,26 @@ export default function FilterScreen({ initialFilters, savedCount, removedCount,
             </label>
           )}
 
-          <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl px-1 py-2">
+          {/* Recent winners are kept in your account, so signed out there is nothing to skip.
+              The saved setting is left alone and works again after signing in. */}
+          <label className={`flex items-center justify-between gap-4 rounded-2xl px-1 py-2 ${signedIn ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
             <span>
-              <span className="block font-extrabold text-plum">Avoid my recent winners</span>
-              <span className="block text-xs text-plum/70">Skip places that won lately, for some variety.</span>
+              <span className={`block font-extrabold ${signedIn ? 'text-plum' : 'text-plum/55'}`}>Avoid my recent winners</span>
+              <span className="block text-xs text-plum/70">
+                {signedIn
+                  ? recentCount > 0
+                    ? `Skip your last ${recentCount} wheel ${recentCount === 1 ? 'winner' : 'winners'}, for some variety.`
+                    : 'Skip places that won lately, for some variety. Nothing has won yet.'
+                  : 'Sign in to use this: recent winners are kept in your account.'}
+              </span>
             </span>
-            <input type="checkbox" role="switch" checked={avoidRecent} onChange={(e) => setAvoidRecent(e.target.checked)} className="candy-switch" />
+            <input type="checkbox" role="switch" checked={signedIn && avoidRecent} disabled={!signedIn} onChange={(e) => setAvoidRecent(e.target.checked)} className="candy-switch disabled:opacity-40" />
           </label>
         </div>
       </section>
 
       {error && <p className="rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-600">{error}<button type="button" onClick={onRetry} className="mt-2 block font-extrabold underline">Retry search</button></p>}
-      {previousSearch && <button type="button" onClick={onUsePrevious} className="rounded-2xl bg-white p-3 text-left text-sm ring-1 ring-candy-pink-soft"><span className="block font-extrabold">Reopen previous results: {previousSearch.filters.location?.label}</span><span className="text-xs text-plum/70">Saved {new Date(previousSearch.updatedAt).toLocaleString()} · uses previous settings; map data may be older</span></button>}
+      {previousSearch && <button type="button" onClick={onUsePrevious} className="rounded-2xl bg-white p-3 text-left text-sm ring-1 ring-candy-pink-soft"><span className="block font-extrabold">Reopen previous results: {shortPlaceLabel(previousSearch.filters.location?.label)}</span><span className="text-xs text-plum/70">Saved {new Date(previousSearch.updatedAt).toLocaleString()} · uses previous settings; map data may be older</span></button>}
 
       {removedCount > 0 && (
         <button type="button" onClick={onShowRemoved} className="self-center text-xs font-bold text-plum/70 hover:text-candy-pink">
