@@ -112,3 +112,16 @@ export function shuffle(items) {
   }
   return copy
 }
+
+/**
+ * "Avoid my recent winners": the places that didn't win lately. If every
+ * place is a recent winner, skipping them all would leave nothing to pick
+ * from, so then all of them are kept.
+ *
+ * @param {Array<{ id: string }>} places
+ * @param {Set<string>} recentIds
+ */
+export function withoutRecent(places, recentIds) {
+  const fresh = places.filter((place) => !recentIds.has(place.id))
+  return fresh.length > 0 ? fresh : places
+}

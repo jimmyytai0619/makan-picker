@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   POCKET_COLORS,
+  isLabelUpsideDown,
   WHEEL_MAX,
   pickForWheel,
   pocketAtRotation,
@@ -78,5 +79,18 @@ describe('truncateLabel', () => {
 
   it('shortens long names with …', () => {
     expect(truncateLabel('Brew & Boulder Cafe', 10)).toBe('Brew & Bo…')
+  })
+})
+
+describe('isLabelUpsideDown', () => {
+  it('flips names on the left half of a still wheel only', () => {
+    // 4 pockets: centres at 45° (top right), 135°, 225°, 315° (top left)
+    expect([0, 1, 2, 3].map((i) => isLabelUpsideDown(i, 4, 0))).toEqual([false, false, true, true])
+  })
+
+  it('follows the wheel after it has turned', () => {
+    // Half a turn later, the left and right halves have swapped.
+    expect([0, 1, 2, 3].map((i) => isLabelUpsideDown(i, 4, 180))).toEqual([true, true, false, false])
+    expect(isLabelUpsideDown(0, 4, 360 * 5)).toBe(false)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { markSavedPlaces, matchesKeywords, shuffle } from './results'
+import { markSavedPlaces, matchesKeywords, shuffle, withoutRecent } from './results'
 
 const place = (name, distanceInKm, cuisine = null) => ({
   name,
@@ -63,5 +63,17 @@ describe('shuffle', () => {
     const output = shuffle(input)
     expect([...output].sort()).toEqual([1, 2, 3, 4, 5])
     expect(input).toEqual([1, 2, 3, 4, 5])
+  })
+})
+
+describe('withoutRecent', () => {
+  const a = { id: 'a' }, b = { id: 'b' }, c = { id: 'c' }
+
+  it('skips places that won lately', () => {
+    expect(withoutRecent([a, b, c], new Set(['b']))).toEqual([a, c])
+  })
+
+  it('keeps every place when all of them won lately', () => {
+    expect(withoutRecent([a, b], new Set(['a', 'b']))).toEqual([a, b])
   })
 })

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Confetti from '../components/Confetti'
-import { pocketAngle, pocketColor, SPIN_DURATION_MS, targetRotation, truncateLabel } from '../utils/roulette'
+import { isLabelUpsideDown, pocketAngle, pocketColor, SPIN_DURATION_MS, targetRotation, truncateLabel } from '../utils/roulette'
 
 // The wheel is drawn in SVG, in a 200 × 200 box with (0, 0) in the middle.
 const RIM_RADIUS = 97 // pink outer ring
@@ -176,14 +176,19 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
                 <path d={pocketPath(winnerIndex, count)} fill="white" opacity="0.45" stroke="#e8487f" strokeWidth="2.5" />
               ))}
 
-            {/* Names: each one runs from the centre towards the rim */}
-            {candidates.map((place, i) => (
+            {/* Names: each one lies along its pocket, with its end at the rim.
+                On the left half of the wheel the name is turned 180° so it never
+                reads upside down. `rotation` is where the wheel will STOP, so the
+                names flip once while the wheel is still a blur, then land upright. */}
+            {candidates.map((place, i) => {
+              const flip = isLabelUpsideDown(i, count, rotation)
+              return (
               <g key={`label-${place.id}`} transform={`rotate(${(i + 0.5) * angle})`}>
                 <text
-                  x={POCKET_RADIUS - 6}
+                  x={flip ? -(POCKET_RADIUS - 6) : POCKET_RADIUS - 6}
                   y={0}
-                  transform="rotate(-90)"
-                  textAnchor="end"
+                  transform={flip ? 'rotate(90)' : 'rotate(-90)'}
+                  textAnchor={flip ? 'start' : 'end'}
                   dominantBaseline="central"
                   fill={LABEL_COLOR}
                   fontSize={fontSize}
@@ -192,7 +197,8 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
                   {truncateLabel(place.name, maxChars)}
                 </text>
               </g>
-            ))}
+              )
+            })}
 
             <circle r={HUB_RADIUS + 3} fill="white" stroke="#ffb8cc" strokeWidth="3" />
           </svg>

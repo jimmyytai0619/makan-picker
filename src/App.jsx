@@ -13,9 +13,10 @@ import { AccountBar, AccountError, SignInPrompt } from './components/AccountBar'
 import HeroBowl from './components/HeroBowl'
 import { cleanFilters, readStored, writeStored, loadPreviousSearch, validPlaces } from './utils/preferences'
 import { ALL_PLACE_TYPES } from './data/placeTypes'
+import { shortPlaceLabel } from './utils/address'
 import { searchNearbyPlaces } from './services/osm'
 import { addOpenStatus } from './utils/openingHours'
-import { markSavedPlaces, matchesKeywords, savedCafeToRestaurant, shuffle } from './utils/results'
+import { markSavedPlaces, matchesKeywords, savedCafeToRestaurant, shuffle, withoutRecent } from './utils/results'
 import { addLike } from './utils/likes'
 import { undoLastSwipe } from './utils/swipeHistory'
 import { WHEEL_MAX, pickForWheel } from './utils/roulette'
@@ -41,6 +42,8 @@ export default function App() {
   const [resultsUpdatedAt, setResultsUpdatedAt] = useState(null)
   const [usingPrevious, setUsingPrevious] = useState(false)
   useEffect(() => writeStored('filters', filters), [filters])
+  // A new screen starts at the top, not wherever the last one was scrolled to.
+  useEffect(() => { window.scrollTo(0, 0) }, [screen])
   // Signed-in person's lists live in Supabase (see hooks/useAccount.js).
   // Signed out, they're empty and saving asks people to sign in first.
   const account = useAccount()
@@ -72,6 +75,8 @@ export default function App() {
   const [wheel, setWheel] = useState({ source: 'all', places: [] })
   const [chosenRestaurant, setChosenRestaurant] = useState(null)
   const [resultBackTo, setResultBackTo] = useState(SCREENS.FILTER)
+  // 'winner' after a swipe or spin; 'view' when a saved place is opened from the Library.
+  const [resultMode, setResultMode] = useState('winner')
 
   // Network requests take time and can fail, so they need these two extra states.
   const [isSearching, setIsSearching] = useState(false)
@@ -86,7 +91,8 @@ export default function App() {
   // Derived: the results without removed places. Removing the current card takes it
   // out of this list, so the next card slides into the same position.
   const removedIds = new Set(removed.map((entry) => entry.id))
-  const visibleResults = results.filter((place) => !removedIds.has(place.id) && (!filters.avoidRecent || !recentIds.has(place.id)))
+  const notRemoved = results.filter((place) => !removedIds.has(place.id))
+  const visibleResults = filters.avoidRecent ? withoutRecent(notRemoved, recentIds) : notRemoved
 
   // --- Event handlers ---
 
@@ -143,7 +149,7 @@ export default function App() {
         writeStored('previous-search', snapshot)
       }
       if (newFilters.playStyle === 'roulette') {
-        openWheel('all', eligible.filter(place => !removedIds.has(place.id) && !excludedIds.includes(place.id)))
+        openWheel('all', withoutRecent(eligible.filter(place => !removedIds.has(place.id)), new Set(excludedIds)))
       } else {
         setScreen(SCREENS.SWIPE)
       }
@@ -176,7 +182,7 @@ export default function App() {
     const eligible = places.filter(p => !previousSearch.filters.hideClosed || p.openStatus !== 'closed')
     setResults(eligible)
     if (previousSearch.filters.playStyle === 'roulette') {
-      openWheel('all', eligible.filter(p => !removedIds.has(p.id) && !excludedIds.includes(p.id)))
+      openWheel('all', withoutRecent(eligible.filter(p => !removedIds.has(p.id)), new Set(excludedIds)))
     } else setScreen(SCREENS.SWIPE)
   }
 
@@ -244,6 +250,7 @@ export default function App() {
   function openResult(restaurant, cameFrom) {
     setChosenRestaurant(restaurant)
     setResultBackTo(cameFrom)
+    setResultMode(cameFrom === SCREENS.LIBRARY ? 'view' : 'winner')
     setScreen(SCREENS.RESULT)
   }
 
@@ -264,17 +271,19 @@ export default function App() {
         if (isSearching && filters.source === 'nearby') {
           return (
             <LoadingScreen
-              placeLabel={filters.location?.label}
+              placeLabel={shortPlaceLabel(filters.location?.label)}
               radiusKm={filters.maxDistanceKm}
               onCancel={handleCancelSearch}
               onUsePrevious={previousSearch ? handleUsePrevious : undefined}
-              previousLabel={previousSearch?.filters.location?.label}
+              previousLabel={shortPlaceLabel(previousSearch?.filters.location?.label)}
             />
           )
         }
         return (
           <FilterScreen
             initialFilters={filters}
+            signedIn={account.signedIn}
+            recentCount={recent.length}
             savedCount={savedCafes.length}
             removedCount={removed.length}
             isSearching={isSearching}
@@ -298,7 +307,7 @@ export default function App() {
         return (
           <SwipeScreen
             restaurants={visibleResults}
-            locationLabel={filters.location?.label}
+            locationLabel={shortPlaceLabel(filters.location?.label)}
             radiusKm={filters.maxDistanceKm}
             isNearby={filters.source === 'nearby'}
             currentIndex={swipeIndex}
@@ -346,6 +355,7 @@ export default function App() {
         return (
           <ResultScreen
             restaurant={chosenRestaurant}
+            mode={resultMode}
             isFavourite={favourites.some(p => p.id === chosenRestaurant?.id)}
             onFavourite={() => toggleFavourite(chosenRestaurant)}
             onBack={() => setScreen(resultBackTo)}

@@ -63,3 +63,23 @@ export function safeWebsiteUrl(website) {
   if (!url.includes(':') && /^[\w-]+(\.[\w-]+)+/.test(url)) return `https://${url}`
   return null
 }
+
+// Parts of a Nominatim name that only make it longer: the country, the
+// council that runs the area, and the 5-digit postcode.
+const NOISE_PART = /^(malaysia|\d{5})$|\b(city|municipal|district) council\b|^majlis\b/i
+
+/**
+ * A short, readable name for a chosen search area. Nominatim's full name is
+ * very long ("SS15, Persiaran Jengka, Pusat Bandar Subang Jaya, Subang Jaya
+ * City Council, Petaling, Selangor, 47500, Malaysia"), so keep the first two
+ * parts and the state: "SS15, Persiaran Jengka, Selangor".
+ *
+ * @param {string | null | undefined} label
+ * @returns {string}
+ */
+export function shortPlaceLabel(label) {
+  if (!label) return ''
+  const parts = [...new Set(label.split(',').map((part) => part.trim()).filter((part) => part && !NOISE_PART.test(part)))]
+  if (parts.length === 0) return label.trim()
+  return parts.length <= 3 ? parts.join(', ') : [parts[0], parts[1], parts.at(-1)].join(', ')
+}

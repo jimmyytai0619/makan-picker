@@ -9,13 +9,13 @@
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/1-start.jpg" width="200" alt="Start screen: choose Swipe or Roulette and an area"></td>
+    <td><img src="docs/screenshots/1-start.jpg" width="200" alt="Home screen: the pink pixel toy suggests a food when tapped"></td>
     <td><img src="docs/screenshots/2-loading.jpg" width="200" alt="Loading screen with a catch-the-snacks mini game"></td>
     <td><img src="docs/screenshots/3-swipe.jpg" width="200" alt="Swipe cards for nearby restaurants"></td>
   </tr>
   <tr>
     <td><img src="docs/screenshots/4-spin-button.jpg" width="200" alt="After 2 likes, a Spin my picks button appears with confetti"></td>
-    <td><img src="docs/screenshots/5-roulette.jpg" width="200" alt="Pastel roulette wheel choosing between your picks"></td>
+    <td><img src="docs/screenshots/5-roulette.jpg" width="200" alt="Pastel roulette wheel with every name the right way up"></td>
     <td><img src="docs/screenshots/6-result.jpg" width="200" alt="The winner, with Google Maps and Waze buttons"></td>
   </tr>
 </table>

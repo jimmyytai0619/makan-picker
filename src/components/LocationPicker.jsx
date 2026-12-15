@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { geocode } from '../services/osm'
-import { googleMapsPlaceUrl } from '../utils/address'
+import { googleMapsPlaceUrl, shortPlaceLabel } from '../utils/address'
 import { getCurrentPosition } from '../utils/geo'
 
 /**
@@ -55,22 +55,27 @@ export default function LocationPicker({ value, onChange }) {
     setQuery('')
   }
 
-  // --- A location is already chosen: show it with a "Change" button ---
+  // --- A location is already chosen: show it with "Check pin" and "Change" ---
+  // The short name goes on top and the buttons below it, so a long area name
+  // gets the full width instead of wrapping one word per line.
   if (value) {
+    const isGps = value.label === 'My current location'
     return (
-      <div className="flex items-center justify-between gap-3 rounded-2xl bg-candy-pink-soft/60 p-3">
-        <div className="min-w-0">
-          <span className="block font-bold text-plum">📍 {value.label === 'My current location' ? 'Last selected GPS position' : value.label}</span>
-          <span className="block text-xs font-semibold text-plum/70">Check the pin before starting, especially for similarly named places.</span>
+      <div className="flex flex-col gap-2 rounded-2xl bg-candy-pink-soft/60 p-3">
+        <span className="block font-bold text-plum" title={isGps ? undefined : value.label}>
+          📍 {isGps ? 'Last selected GPS position' : shortPlaceLabel(value.label)}
+        </span>
+        <span className="block text-xs font-semibold text-plum/70">Check the pin before starting, especially for similarly named places.</span>
+        <div className="flex items-center gap-3">
+          <a href={googleMapsPlaceUrl(value)} target="_blank" rel="noreferrer" aria-label={`Check the pin for ${value.label}`} className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-candy-pink-deep shadow-sm">Check pin ↗</a>
+          <button
+            type="button"
+            onClick={() => onChange(null)}
+            className="rounded-full bg-white px-3 py-1 text-xs font-extrabold text-candy-pink-deep shadow-sm"
+          >
+            Change
+          </button>
         </div>
-        <a href={googleMapsPlaceUrl(value)} target="_blank" rel="noreferrer" aria-label={`Check the pin for ${value.label}`} className="shrink-0 text-xs font-bold text-candy-pink-deep">Check pin ↗</a>
-        <button
-          type="button"
-          onClick={() => onChange(null)}
-          className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-extrabold text-candy-pink-deep shadow-sm"
-        >
-          Change
-        </button>
       </div>
     )
   }

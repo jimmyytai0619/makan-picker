@@ -33,6 +33,16 @@ export function targetRotation(currentRotation, winnerIndex, count, jitter = 0, 
   return currentRotation + fullTurns * 360 + extra
 }
 
+/**
+ * True when pocket `index`'s name would read upside down: on the LEFT half of
+ * the wheel as it sits at `rotation` degrees. Names run from the centre to the
+ * rim, so on the left half they point leftwards and must be turned 180°.
+ */
+export function isLabelUpsideDown(index, count, rotation) {
+  const screenAngle = mod360((index + 0.5) * pocketAngle(count) + rotation)
+  return screenAngle > 180 && screenAngle < 360
+}
+
 /** Which pocket is under the pointer when the wheel is at `rotation` degrees. */
 export function pocketAtRotation(rotation, count) {
   // A spot at wheel angle `a` shows at screen angle `a + rotation`.
