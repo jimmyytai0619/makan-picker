@@ -40,6 +40,7 @@ export const BACKUP_AFTER_MS = 2500
 const GEOAPIFY_URL = 'https://api.geoapify.com/v2/places'
 const GEOAPIFY_TIMEOUT_MS = 8000
 const GEOAPIFY_LIMIT = 500 // the most one request may return
+const GEOAPIFY_MAX_PAGES = 4 // so at most 2,000 places (Overpass has no limit)
 // Our place type -> Geoapify's category name for it.
 export const GEOAPIFY_CATEGORIES = {
   restaurant: 'catering.restaurant',
@@ -54,9 +55,12 @@ export const GEOAPIFY_CATEGORIES = {
   confectionery: 'commercial.food_and_drink.confectionery',
 }
 const OSM_TYPES = { n: 'node', w: 'way', r: 'relation', node: 'node', way: 'way', relation: 'relation' }
-// The browser rounds a search center to 4 decimal places. 20 m covers the
-// largest possible shift from that rounded point, including diagonal movement.
-const CENTER_ROUNDING_BUFFER_METERS = 20
+// The app moves a search centre to the nearest point of a 0.003° grid (about
+// 330 m), so nearby searches share one saved answer. The point can move up to
+// 0.0015° each way: 236 m diagonally at the equator, less further north. So we
+// search 240 m wider; the app then keeps only places within the radius of the
+// person's EXACT position. (A test checks this margin against the app's grid.)
+export const SEARCH_MARGIN_METERS = 240
 
 // Vercel otherwise may stop a sequential fallback before the next mirror gets
 // a chance to answer. This remains below the client-side 30-second timeout.
@@ -125,9 +129,9 @@ export function parseParams(searchParams) {
  * searches in one query. `( … ; … );` means "give me both, together".
  */
 export function buildQuery({ lat, lng, radiusKm, types }) {
-  // Cover the maximum shift from the browser's rounded center (~20 m).
-  // The browser still excludes every place outside the exact requested radius.
-  const around = `(around:${Math.round(radiusKm * 1000) + CENTER_ROUNDING_BUFFER_METERS},${lat.toFixed(5)},${lng.toFixed(5)})`
+  // Cover the maximum shift from the app's grid point (see SEARCH_MARGIN_METERS).
+  // The app still excludes every place outside the exact requested radius.
+  const around = `(around:${Math.round(radiusKm * 1000) + SEARCH_MARGIN_METERS},${lat.toFixed(5)},${lng.toFixed(5)})`
   const searches = ['amenity', 'shop']
     .map((key) => {
       const values = types.filter((type) => PLACE_TYPES[type] === key)
@@ -193,26 +197,56 @@ export async function fetchFromOverpass(query, servers = OVERPASS_SERVERS, timeo
  */
 export async function fetchFromGeoapify({ lat, lng, radiusKm, types }, apiKey, timeoutMs = GEOAPIFY_TIMEOUT_MS, stop = undefined) {
   const categories = [...new Set(types.map((type) => GEOAPIFY_CATEGORIES[type]))]
-  const url = new URL(GEOAPIFY_URL)
-  url.search = new URLSearchParams({
-    categories: categories.join(','),
-    // Geoapify writes longitude first. Same 20 m buffer as the Overpass query.
-    filter: `circle:${lng.toFixed(5)},${lat.toFixed(5)},${Math.round(radiusKm * 1000) + CENTER_ROUNDING_BUFFER_METERS}`,
-    bias: `proximity:${lng.toFixed(5)},${lat.toFixed(5)}`, // nearest first, if there are more than the limit
-    limit: String(GEOAPIFY_LIMIT),
-    apiKey,
-  })
-
-  let response
-  try {
-    response = await fetch(url, { signal: withStop(AbortSignal.timeout(timeoutMs), stop) })
-  } catch (err) {
-    throw new Error(`Geoapify failed -> ${err.name}`)
+  const pageUrl = (offset) => {
+    const url = new URL(GEOAPIFY_URL)
+    url.search = new URLSearchParams({
+      categories: categories.join(','),
+      // Geoapify writes longitude first. Same margin as the Overpass query.
+      filter: `circle:${lng.toFixed(5)},${lat.toFixed(5)},${Math.round(radiusKm * 1000) + SEARCH_MARGIN_METERS}`,
+      bias: `proximity:${lng.toFixed(5)},${lat.toFixed(5)}`, // nearest first, so pages go outwards
+      limit: String(GEOAPIFY_LIMIT),
+      ...(offset > 0 ? { offset: String(offset) } : {}),
+      apiKey,
+    })
+    return url
   }
-  // Never log the URL: it contains the key.
-  if (!response.ok) throw new Error(`Geoapify failed -> HTTP ${response.status}`)
-  const data = await response.json()
-  const elements = (data.features ?? []).map((feature) => geoapifyToElement(feature, types)).filter(Boolean)
+  const fetchPage = async (offset) => {
+    let response
+    try {
+      response = await fetch(pageUrl(offset), { signal: withStop(AbortSignal.timeout(timeoutMs), stop) })
+    } catch (err) {
+      throw new Error(`Geoapify failed -> ${err.name}`)
+    }
+    // Never log the URL: it contains the key.
+    if (!response.ok) throw new Error(`Geoapify failed -> HTTP ${response.status}`)
+    const data = await response.json()
+    return Array.isArray(data?.features) ? data.features : []
+  }
+
+  const pages = [await fetchPage(0)]
+  // A full page means there are more places further out (busy areas such as
+  // George Town hit 500 within 2 km). Ask for the next pages all at once, not
+  // one after another, so it takes about as long as one page. A later page that
+  // fails is left out: the nearer places are still right.
+  if (pages[0].length === GEOAPIFY_LIMIT) {
+    const offsets = Array.from({ length: GEOAPIFY_MAX_PAGES - 1 }, (_, i) => (i + 1) * GEOAPIFY_LIMIT)
+    const more = await Promise.allSettled(offsets.map(fetchPage))
+    for (const page of more) {
+      if (page.status !== 'fulfilled') break
+      pages.push(page.value)
+      if (page.value.length < GEOAPIFY_LIMIT) break // the last page
+    }
+  }
+
+  const seen = new Set()
+  const elements = []
+  for (const feature of pages.flat()) {
+    const element = geoapifyToElement(feature, types)
+    const key = element && `${element.type}/${element.id}`
+    if (!element || seen.has(key)) continue // pages can overlap by a place or two
+    seen.add(key)
+    elements.push(element)
+  }
   return { elements, server: 'api.geoapify.com' }
 }
 
