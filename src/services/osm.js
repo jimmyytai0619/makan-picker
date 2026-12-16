@@ -25,7 +25,7 @@ const PLACES_API_URL = '/api/places' // same website, so no CORS problems
 
 // Bump this whenever api/places.js starts sending new data. It changes the URL,
 // so Vercel's CDN can't hand out an old cached answer that's missing it.
-const PLACES_API_VERSION = '6'
+const PLACES_API_VERSION = '7' // 7: the server drops non-food places from the Geoapify backup
 
 // Our server tries 2 Overpass servers (12 s each), so wait a little longer than that.
 const PLACES_TIMEOUT_MS = 30000
@@ -200,24 +200,31 @@ export function reverseGeocode(lat, lng) {
  *
  * @returns {import('../models').Restaurant | null}
  */
-function toRestaurant(element, center) {
+function toRestaurant(element, center, placeTypes) {
   if (!element || typeof element !== 'object') return null
   const { lat, lon: lng } = element
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null
 
   const tags = element.tags ?? {}
   if (typeof tags.name !== 'string' || !tags.name.trim()) return null
+  // Only the food types that were searched for (an older stored answer could
+  // still hold an alcohol shop or a money changer from the backup source).
+  // (A place with no type tag at all is kept, as before: the server only sends
+  // places that matched a food search.)
+  const category = [tags.amenity, tags.shop].find((type) => placeTypes.includes(type))
+  if (!category && (tags.amenity || tags.shop)) return null
 
   return {
     id: `osm-${element.type}-${element.id}`,
     name: tags.name,
-    category: tags.amenity ?? tags.shop, // e.g. "cafe", or "bakery" for shops
+    category, // e.g. "cafe", or "bakery" for shops
     // OSM writes "tea;coffee_shop" -> we show "tea, coffee shop"
     cuisine: tags.cuisine ? tags.cuisine.replaceAll(';', ', ').replaceAll('_', ' ') : null,
     lat,
     lng,
     distanceInKm: distanceInKm(center, { lat, lng }),
     address: formatOsmAddress(tags), // only ~1 in 3 places have one
+    street: tags['addr:street'] ?? null, // only used to spot the same place mapped twice
     website: tags.website ?? null,
     rating: null,
     priceLevel: null,
@@ -271,7 +278,7 @@ export async function searchNearbyPlaces({ center, radiusKm, placeTypes }) {
   const url = `${PLACES_API_URL}?${params}`
   const cached = cache.get(url)
   if (cached && Date.now() - cached.cachedAt < 5 * 60 * 1000) {
-    return mapPlaces(cached.elements, center, radiusKm)
+    return mapPlaces(cached.elements, center, radiusKm, placeTypes)
   }
 
   let response = await fetchPlaces(url)
@@ -293,34 +300,50 @@ export async function searchNearbyPlaces({ center, radiusKm, placeTypes }) {
 
   if (!Array.isArray(data?.elements)) throw new Error('The map returned an invalid response. Please retry.')
   cache.set(url, { elements: data.elements, cachedAt: Date.now() })
-  return mapPlaces(data.elements, center, radiusKm)
+  return mapPlaces(data.elements, center, radiusKm, placeTypes)
 }
 
-function mapPlaces(elements, center, radiusKm) {
+function mapPlaces(elements, center, radiusKm, placeTypes) {
   const places = elements
-    .map(element => toRestaurant(element, center))
+    .map(element => toRestaurant(element, center, placeTypes))
     .filter(place => place !== null && place.distanceInKm <= radiusKm)
-  return dedupePlaces(places).sort((a, b) => a.distanceInKm - b.distanceInKm)
+  return dedupePlaces(places)
+    .map(({ street: _street, ...place }) => place) // street was only needed to spot duplicates
+    .sort((a, b) => a.distanceInKm - b.distanceInKm)
 }
 
 /**
- * OSM can describe one venue twice: once as a point and again as its building
- * outline. Keep the more complete record when identically named records are
- * within 20 m. The small distance deliberately keeps separate chain branches
- * in the same mall visible.
+ * OSM can describe one venue twice: as a point and as its building outline, or
+ * simply added twice by different mappers (Tek Sen in George Town was there 3
+ * times, 25–41 m apart). Keep the more complete record when identically named
+ * records are within 20 m, or within 50 m on the SAME street ("Carnarvon
+ * Street" and "Lebuh Carnarvon" count as the same). Two branches of a chain in
+ * one mall are usually closer than 20 m only when they are the same shop, so
+ * places without a street keep the strict 20 m.
  *
  * @param {import('../models').Restaurant[]} places
  */
+// Street words that only say "this is a street", in English and Malay.
+const STREET_WORDS = /\b(jalan|jln|lebuh|lorong|lrg|persiaran|lebuhraya|street|st|road|rd|lane|avenue|ave)\b/gu
+function streetKey(street) {
+  return street ? street.toLocaleLowerCase().replace(STREET_WORDS, '').replace(/[^\p{L}\p{N}]/gu, '') : ''
+}
+function sameStreet(a, b) {
+  const keyA = streetKey(a)
+  return keyA !== '' && keyA === streetKey(b)
+}
+
 function dedupePlaces(places) {
   const normalizedName = (name) => name.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
   const details = (place) => [place.address, place.website, place.cuisine, place.openingHours].filter(Boolean).length
   const kept = []
 
   for (const place of places) {
-    const duplicateIndex = kept.findIndex((other) =>
-      normalizedName(other.name) === normalizedName(place.name) &&
-      distanceInKm(other, place) <= 0.02,
-    )
+    const duplicateIndex = kept.findIndex((other) => {
+      if (normalizedName(other.name) !== normalizedName(place.name)) return false
+      const km = distanceInKm(other, place)
+      return km <= 0.02 || (km <= 0.05 && sameStreet(other.street, place.street))
+    })
     if (duplicateIndex === -1) {
       kept.push(place)
     } else if (details(place) > details(kept[duplicateIndex])) {

@@ -26,6 +26,12 @@ const OVERPASS_SERVERS = [
 const USER_AGENT = 'MakanPicker/0.1 (+https://eh-makan-apa.vercel.app)'
 // 3 free servers × 6 s, plus the Geoapify backup (8 s), stays under 30 s.
 const TIMEOUT_PER_SERVER_MS = 6000
+// The free servers are often down or slow. If none has answered after this
+// long, ask Geoapify too, at the same time, and use whichever answers first.
+// (Before, Geoapify was only asked after every free server had failed: up to
+// 18 s of waiting. Dec 2026: two mirrors' databases were down and the main
+// server refused our requests, so every search waited for that.)
+export const BACKUP_AFTER_MS = 2500
 
 // BACKUP: Geoapify (https://www.geoapify.com) serves the same OpenStreetMap data
 // from its own servers. Used only when every free Overpass server fails, and only
@@ -145,10 +151,11 @@ out center tags;`
  * Tries each Overpass server in order until one answers.
  * @returns {Promise<{ elements: any[], server: string }>}
  */
-export async function fetchFromOverpass(query, servers = OVERPASS_SERVERS, timeoutMs = TIMEOUT_PER_SERVER_MS) {
+export async function fetchFromOverpass(query, servers = OVERPASS_SERVERS, timeoutMs = TIMEOUT_PER_SERVER_MS, stop = undefined) {
   const failures = []
 
   for (const serverUrl of servers) {
+    if (stop?.aborted) break // the backup already answered: don't bother the next server
     const host = new URL(serverUrl).hostname
     try {
       const response = await fetch(serverUrl, {
@@ -159,13 +166,17 @@ export async function fetchFromOverpass(query, servers = OVERPASS_SERVERS, timeo
         },
         body: `data=${encodeURIComponent(query)}`,
         // Give up on a slow server so we still have time to try the next one.
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: withStop(AbortSignal.timeout(timeoutMs), stop),
       })
       if (!response.ok) {
         failures.push(`${host}: HTTP ${response.status}`)
         continue // try the next server
       }
-      const data = await response.json()
+      const data = await response.json() // a broken server's HTML error page throws here
+      if (!Array.isArray(data?.elements)) {
+        failures.push(`${host}: no places list`)
+        continue
+      }
       return { elements: data.elements, server: host }
     } catch (err) {
       failures.push(`${host}: ${err.name}`) // e.g. TimeoutError, TypeError
@@ -180,7 +191,7 @@ export async function fetchFromOverpass(query, servers = OVERPASS_SERVERS, timeo
  * ({ type, id, lat, lon, tags }), so the app can't tell the difference.
  * @returns {Promise<{ elements: any[], server: string }>}
  */
-export async function fetchFromGeoapify({ lat, lng, radiusKm, types }, apiKey, timeoutMs = GEOAPIFY_TIMEOUT_MS) {
+export async function fetchFromGeoapify({ lat, lng, radiusKm, types }, apiKey, timeoutMs = GEOAPIFY_TIMEOUT_MS, stop = undefined) {
   const categories = [...new Set(types.map((type) => GEOAPIFY_CATEGORIES[type]))]
   const url = new URL(GEOAPIFY_URL)
   url.search = new URLSearchParams({
@@ -194,7 +205,7 @@ export async function fetchFromGeoapify({ lat, lng, radiusKm, types }, apiKey, t
 
   let response
   try {
-    response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
+    response = await fetch(url, { signal: withStop(AbortSignal.timeout(timeoutMs), stop) })
   } catch (err) {
     throw new Error(`Geoapify failed -> ${err.name}`)
   }
@@ -218,6 +229,13 @@ export function geoapifyToElement(feature, types) {
   const type = OSM_TYPES[raw.osm_type]
   const id = Number(raw.osm_id)
   if (!type || !Number.isSafeInteger(id) || id <= 0) return null // not from OSM: no stable id
+
+  // Geoapify's categories are wider than ours: its "drinks" category also holds
+  // alcohol and wine shops, and some places carry a non-food OSM tag (a money
+  // changer showed up in Bukit Bintang). Keep only what the Overpass query
+  // would have found: an amenity or shop tag that is one of the asked-for types.
+  const askedFor = (key) => typeof raw[key] === 'string' && types.includes(raw[key]) && PLACE_TYPES[raw[key]] === key
+  if ((raw.amenity || raw.shop) && !askedFor('amenity') && !askedFor('shop')) return null
 
   const tags = {}
   for (const key of KEPT_TAGS) {
@@ -247,20 +265,66 @@ export function geoapifyToElement(feature, types) {
   return { type, id, lat: props.lat, lon: props.lon, tags }
 }
 
-/** Overpass first; if every free server fails, the Geoapify backup (when a key is set). */
-export async function findPlaces(params, apiKey = process.env.GEOAPIFY_API_KEY) {
-  try {
-    return await fetchFromOverpass(buildQuery(params))
-  } catch (overpassError) {
-    if (!apiKey) throw overpassError
-    try {
-      return await fetchFromGeoapify(params, apiKey)
-    } catch (backupError) {
+/** Both stop when the other source already answered (or the time is up). */
+function withStop(timeoutSignal, stop) {
+  return stop ? AbortSignal.any([timeoutSignal, stop]) : timeoutSignal
+}
+
+/**
+ * Overpass first. The Geoapify backup (when a key is set) starts as soon as
+ * every free server has failed, or after `backupAfterMs` with no answer yet;
+ * the first useful answer wins and the other request is stopped.
+ *
+ * An EMPTY list from the backup does not win while Overpass is still trying,
+ * because Overpass has no result cap and is the main source.
+ */
+export function findPlaces(params, apiKey = process.env.GEOAPIFY_API_KEY, { backupAfterMs = BACKUP_AFTER_MS, servers } = {}) {
+  const stop = new AbortController()
+  const overpass = fetchFromOverpass(buildQuery(params), servers, undefined, stop.signal)
+  if (!apiKey) return overpass
+
+  return new Promise((resolve, reject) => {
+    let finished = false
+    let overpassError = null
+    let backupError = null
+    let backupEmpty = null // an empty backup answer, used only if Overpass fails
+    let backupStarted = false
+
+    const finish = (result) => {
+      if (finished) return
+      finished = true
+      clearTimeout(timer)
+      stop.abort() // stop whichever request is still running
+      resolve(result)
+    }
+    const failIfBothFailed = () => {
+      if (finished || !overpassError || (!backupError && !backupEmpty)) return
+      if (backupEmpty) return finish(backupEmpty)
+      finished = true
+      clearTimeout(timer)
       const error = new Error(`${overpassError.message} || ${backupError.message}`)
       error.backupTried = true // every source failed: asking again right away won't help
-      throw error
+      reject(error)
     }
-  }
+    const startBackup = () => {
+      if (backupStarted || finished) return
+      backupStarted = true
+      fetchFromGeoapify(params, apiKey, undefined, stop.signal).then(
+        (result) => {
+          if (result.elements.length > 0 || overpassError) finish(result)
+          else { backupEmpty = result; failIfBothFailed() }
+        },
+        (err) => { backupError = err; failIfBothFailed() },
+      )
+    }
+
+    const timer = setTimeout(startBackup, backupAfterMs)
+    overpass.then(finish, (err) => {
+      overpassError = err
+      startBackup()
+      failIfBothFailed()
+    })
+  })
 }
 
 /** Turns an Overpass element into a small object with just what the app needs. */
@@ -298,6 +362,7 @@ export default async function handler(req, res) {
     return sendJson(res, 400, { error: params.error }, { 'Cache-Control': 'no-store' })
   }
 
+  const started = Date.now()
   try {
     const { elements, server } = await findPlaces(params)
     return sendJson(
@@ -311,6 +376,7 @@ export default async function handler(req, res) {
         // fetching a fresh one in the background (for up to 7 more days).
         'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800',
         'X-Data-Source': server, // handy for debugging: which server answered
+        'Server-Timing': `search;dur=${Date.now() - started}`, // how long the map search took (browser dev tools show it)
       },
     )
   } catch (err) {

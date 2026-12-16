@@ -122,4 +122,93 @@ describe('places query', () => {
     expect(res.statusCode).toBe(502)
     expect(headers).not.toHaveProperty('X-Backup-Tried')
   })
+
+  describe('asking the backup early (no long wait for broken free servers)', () => {
+    const geoapifyAnswer = (name = 'Backup Cafe') => ({
+      ok: true,
+      json: async () => ({ features: [{ properties: { name, lat: 3.139, lon: 101.687, categories: ['catering.cafe'], datasource: { raw: { osm_id: 9, osm_type: 'n', amenity: 'cafe', name } } } }] }),
+    })
+    const overpassAnswer = { ok: true, json: async () => ({ elements: [{ type: 'node', id: 1, lat: 3.139, lon: 101.687, tags: { name: 'Free Cafe', amenity: 'cafe' } }] }) }
+    const wait = (ms, value, signal) => new Promise((resolve, reject) => {
+      const t = setTimeout(() => resolve(value), ms)
+      signal?.addEventListener('abort', () => { clearTimeout(t); reject(Object.assign(new Error('aborted'), { name: 'AbortError' })) })
+    })
+    const isBackup = (url) => String(url).includes('geoapify')
+    const options = { backupAfterMs: 50, servers: ['https://free.example/api/interpreter'] }
+
+    it('never asks the backup when a free server answers quickly', async () => {
+      const fetch = vi.fn(async (url, init) => (isBackup(url) ? geoapifyAnswer() : wait(10, overpassAnswer, init.signal)))
+      vi.stubGlobal('fetch', fetch)
+      const result = await findPlaces(searchParams(), 'key', options)
+      expect(result.server).toBe('free.example')
+      await new Promise((r) => setTimeout(r, 80)) // past the backup time: still not asked
+      expect(fetch.mock.calls.some(([url]) => isBackup(url))).toBe(false)
+    })
+
+    it('asks the backup too when the free server is slow, and uses whichever answers first', async () => {
+      const fetch = vi.fn(async (url, init) => (isBackup(url) ? wait(10, geoapifyAnswer(), init.signal) : wait(5000, overpassAnswer, init.signal)))
+      vi.stubGlobal('fetch', fetch)
+      const started = Date.now()
+      const result = await findPlaces(searchParams(), 'key', options)
+      expect(result.server).toBe('api.geoapify.com')
+      expect(Date.now() - started).toBeLessThan(1000) // not the slow server's 5 s
+      // The slow free-server request was stopped, not left running.
+      const freeCall = fetch.mock.calls.find(([url]) => !isBackup(url))
+      expect(freeCall[1].signal.aborted).toBe(true)
+    })
+
+    it('asks the backup at once when every free server has already failed', async () => {
+      const fetch = vi.fn(async (url) => (isBackup(url) ? geoapifyAnswer() : { ok: false, status: 406 }))
+      vi.stubGlobal('fetch', fetch)
+      const started = Date.now()
+      const result = await findPlaces(searchParams(), 'key', { ...options, backupAfterMs: 10000 })
+      expect(result.server).toBe('api.geoapify.com')
+      expect(Date.now() - started).toBeLessThan(1000) // didn't wait the 10 s
+    })
+
+    it('an empty backup answer does not beat a free server that is still searching', async () => {
+      const empty = { ok: true, json: async () => ({ features: [] }) }
+      const fetch = vi.fn(async (url, init) => (isBackup(url) ? empty : wait(150, overpassAnswer, init.signal)))
+      vi.stubGlobal('fetch', fetch)
+      const result = await findPlaces(searchParams(), 'key', options)
+      expect(result.server).toBe('free.example')
+      expect(result.elements).toHaveLength(1)
+    })
+
+    it('uses an empty backup answer when the free servers then fail (there really is nothing)', async () => {
+      const empty = { ok: true, json: async () => ({ features: [] }) }
+      const fetch = vi.fn(async (url, init) => (isBackup(url) ? empty : wait(150, { ok: false, status: 504 }, init.signal)))
+      vi.stubGlobal('fetch', fetch)
+      const result = await findPlaces(searchParams(), 'key', options)
+      expect(result).toEqual({ elements: [], server: 'api.geoapify.com' })
+    })
+
+    it('still reports "every source failed" when both fail', async () => {
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503 })))
+      const error = await findPlaces(searchParams(), 'key', options).catch((err) => err)
+      expect(error.backupTried).toBe(true)
+      expect(error.message).toContain('Geoapify failed')
+    })
+
+    it('treats a broken server\'s HTML error page as a failure and tries the next one', async () => {
+      const html = { ok: true, json: async () => { throw new SyntaxError('Unexpected token <') } }
+      const fetch = vi.fn().mockResolvedValueOnce(html).mockResolvedValueOnce(overpassAnswer)
+      vi.stubGlobal('fetch', fetch)
+      const result = await fetchFromOverpass('query', ['https://broken.example/x', 'https://good.example/x'], 100)
+      expect(result.server).toBe('good.example')
+    })
+  })
+
+  it('keeps non-food places from the backup out, like the free servers do', () => {
+    const place = (raw) => ({ properties: { name: 'X', lat: 3, lon: 101, categories: ['commercial.food_and_drink.drinks'], datasource: { raw: { osm_id: 5, osm_type: 'n', name: 'X', ...raw } } } })
+    const all = Object.keys(PLACE_TYPES)
+    expect(geoapifyToElement(place({ shop: 'alcohol' }), all)).toBeNull()
+    expect(geoapifyToElement(place({ shop: 'wine' }), all)).toBeNull()
+    expect(geoapifyToElement(place({ amenity: 'bureau_de_change' }), all)).toBeNull()
+    // a type nobody asked for in THIS search
+    expect(geoapifyToElement(place({ amenity: 'restaurant' }), ['cafe'])).toBeNull()
+    // food places stay, also when a second, non-food tag is present
+    expect(geoapifyToElement(place({ shop: 'beverages' }), all)?.tags.shop).toBe('beverages')
+    expect(geoapifyToElement(place({ amenity: 'restaurant', shop: 'alcohol' }), all)?.tags.amenity).toBe('restaurant')
+  })
 })

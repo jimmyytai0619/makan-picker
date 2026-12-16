@@ -98,6 +98,39 @@ describe('nearby distance accuracy', () => {
     expect(places).toHaveLength(2)
     expect(places[0].openingHours).toBe('Mo-Su 10:00-22:00')
   })
+  it('collapses one venue mapped twice on the same street, even 25–45 m apart', async () => {
+    // Real George Town data: Tek Sen mapped 3 times, in English and Malay street names.
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(200, { elements: [
+      { type: 'node', id: 1, lat: 6, lon: 103, tags: { name: 'Tek Sen Restaurant', amenity: 'restaurant', 'addr:street': 'Lebuh Carnarvon' } },
+      { type: 'node', id: 2, lat: 6.0002, lon: 103.0001, tags: { name: 'Teksen restaurant', amenity: 'restaurant', 'addr:street': 'Carnarvon Street', opening_hours: 'Mo-Su 12:00-21:00' } },
+      { type: 'node', id: 3, lat: 6.0003, lon: 103.0002, tags: { name: 'Tek Sen Restaurant', amenity: 'restaurant', 'addr:street': 'Carnarvon Street' } },
+    ] })))
+    const places = await searchNearbyPlaces({ center: { lat: 6, lng: 103 }, radiusKm: 1, placeTypes: ['restaurant'] })
+    expect(places).toHaveLength(1)
+    expect(places[0].openingHours).toBe('Mo-Su 12:00-21:00') // the most complete record is kept
+    expect(places[0]).not.toHaveProperty('street') // not saved into people's lists
+  })
+  it('keeps same-name places 30 m apart when the streets differ or are unknown', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(200, { elements: [
+      { type: 'node', id: 1, lat: 7, lon: 103, tags: { name: 'Tealive', amenity: 'cafe', 'addr:street': 'Jalan Alor' } },
+      { type: 'node', id: 2, lat: 7.00027, lon: 103, tags: { name: 'Tealive', amenity: 'cafe', 'addr:street': 'Jalan Bukit Bintang' } },
+      { type: 'node', id: 3, lat: 7.00054, lon: 103, tags: { name: 'Tealive', amenity: 'cafe' } },
+      // same street but 90 m away: a separate branch
+      { type: 'node', id: 4, lat: 7.00081, lon: 103, tags: { name: 'Tealive', amenity: 'cafe', 'addr:street': 'Jalan Alor' } },
+    ] })))
+    const places = await searchNearbyPlaces({ center: { lat: 7, lng: 103 }, radiusKm: 1, placeTypes: ['cafe'] })
+    expect(places).toHaveLength(4)
+  })
+  it('leaves out non-food places, even from an older stored answer', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(200, { elements: [
+      { type: 'node', id: 1, lat: 8, lon: 103, tags: { name: 'Kopi', amenity: 'cafe' } },
+      { type: 'node', id: 2, lat: 8, lon: 103.0001, tags: { name: 'Money Changer', amenity: 'bureau_de_change' } },
+      { type: 'node', id: 3, lat: 8, lon: 103.0002, tags: { name: 'Beer Shop', shop: 'alcohol' } },
+      { type: 'node', id: 4, lat: 8, lon: 103.0003, tags: { name: 'Mamak', amenity: 'restaurant', shop: 'alcohol' } },
+    ] })))
+    const places = await searchNearbyPlaces({ center: { lat: 8, lng: 103 }, radiusKm: 1, placeTypes: ['cafe', 'restaurant'] })
+    expect(places.map((p) => [p.name, p.category])).toEqual([['Kopi', 'cafe'], ['Mamak', 'restaurant']])
+  })
 })
 
 
