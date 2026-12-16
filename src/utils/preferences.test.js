@@ -30,7 +30,18 @@ describe('remembered preferences', () => {
 describe('previous search recovery', () => {
   it('restores results with their original area and timestamp', () => {
     storage(JSON.stringify({ filters, places: [place('a')], updatedAt: 123 }))
-    expect(loadPreviousSearch()).toEqual({ filters, places: [place('a')], updatedAt: 123 })
+    expect(loadPreviousSearch()).toEqual({ filters, places: [place('a')], updatedAt: 123, reachKm: null })
+  })
+  it('keeps how far a busy-area search reached', () => {
+    storage(JSON.stringify({ filters, places: [place('a')], updatedAt: 1, reachKm: 2.9 }))
+    expect(loadPreviousSearch().reachKm).toBe(2.9)
+  })
+  it('says how far the kept places reach when only the first 300 are kept', () => {
+    const places = Array.from({ length: 400 }, (_, i) => ({ ...place(String(i)), distanceInKm: i / 100 })) // 0–3.99 km
+    storage(JSON.stringify({ filters, places, updatedAt: 1, reachKm: null }))
+    const loaded = loadPreviousSearch()
+    expect(loaded.places).toHaveLength(300)
+    expect(loaded.reachKm).toBe(3) // the 300th place is 2.99 km away; 5 km was asked
   })
   it('rejects empty, corrupt, or saved-cafe search snapshots', () => {
     for (const value of [null, {}, { filters, places: [], updatedAt: 1 }, { filters: { ...filters, source: 'saved' }, places: [place('a')], updatedAt: 1 }]) {

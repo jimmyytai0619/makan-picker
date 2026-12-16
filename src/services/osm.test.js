@@ -123,6 +123,35 @@ describe('nearby distance accuracy', () => {
     const places = await searchNearbyPlaces({ center: { lat: 7, lng: 103 }, radiusKm: 1, placeTypes: ['cafe'] })
     expect(places).toHaveLength(4)
   })
+  it('collapses one venue on a corner, mapped once on each street', async () => {
+    // Real George Town data (Dec 2026): 40 m apart, Chulia Street and Carnarvon Street.
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(200, { elements: [
+      { type: 'node', id: 1, lat: 9.0001, lon: 103, tags: { name: 'Chulia Street Night Hawker Stalls', amenity: 'restaurant', 'addr:street': 'Carnarvon Street', opening_hours: 'Tu-Su 18:00-00:00' } },
+      { type: 'node', id: 2, lat: 9.00046, lon: 103, tags: { name: 'Chulia Street Night Hawker Stalls', amenity: 'restaurant', 'addr:street': 'Chulia Street' } },
+      // Two shops of one name on different streets, each with its own house number: both stay.
+      { type: 'node', id: 3, lat: 9.0002, lon: 103.0002, tags: { name: "Dino's", amenity: 'restaurant', 'addr:street': 'Jalan Alor', 'addr:housenumber': '17' } },
+      { type: 'node', id: 4, lat: 9.0002, lon: 103.0005, tags: { name: "Dino's", amenity: 'restaurant', 'addr:street': 'Jalan Bukit Bintang', 'addr:housenumber': '42' } },
+    ] })))
+    const places = await searchNearbyPlaces({ center: { lat: 9, lng: 103 }, radiusKm: 1, placeTypes: ['restaurant'] })
+    expect(places.map((p) => p.name)).toEqual(['Chulia Street Night Hawker Stalls', "Dino's", "Dino's"])
+    expect(places[0].openingHours).toBe('Tu-Su 18:00-00:00')
+    expect(places[0]).not.toHaveProperty('houseNumber')
+  })
+  it('says how far the places reach when the map stopped early in a busy area', async () => {
+    const cafe = (id, km) => ({ type: 'node', id, lat: 10 + km / 111.2, lon: 103, tags: { name: `Kopi ${id}`, amenity: 'cafe' } })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(200, { limited: true, elements: [cafe(1, 0.4), cafe(2, 1.5), cafe(3, 2.93)] })))
+    const places = await searchNearbyPlaces({ center: { lat: 10, lng: 103 }, radiusKm: 10, placeTypes: ['cafe'] })
+    expect(places).toHaveLength(3)
+    expect(places.reachKm).toBe(2.9)
+    // Saved for 5 minutes: the second time says the same.
+    expect((await searchNearbyPlaces({ center: { lat: 10, lng: 103 }, radiusKm: 10, placeTypes: ['cafe'] })).reachKm).toBe(2.9)
+  })
+  it('says nothing about reach when the answer is complete', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(200, { elements: [{ type: 'node', id: 1, lat: 11.01, lon: 103, tags: { name: 'Kopi', amenity: 'cafe' } }] })))
+    const places = await searchNearbyPlaces({ center: { lat: 11, lng: 103 }, radiusKm: 10, placeTypes: ['cafe'] })
+    expect(places).toHaveLength(1)
+    expect(places).not.toHaveProperty('reachKm')
+  })
   it('leaves out non-food places, even from an older stored answer', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(200, { elements: [
       { type: 'node', id: 1, lat: 8, lon: 103, tags: { name: 'Kopi', amenity: 'cafe' } },

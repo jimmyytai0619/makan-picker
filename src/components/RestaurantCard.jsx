@@ -42,13 +42,13 @@ export default function RestaurantCard({ restaurant, minHeight }) {
 
   return (
     <article
-      className="overflow-hidden rounded-[2rem] bg-white shadow-xl shadow-candy-pink/15 ring-1 ring-candy-pink-soft"
+      className="overflow-hidden rounded-[2rem] bg-white shadow-[0_6px_0_var(--color-plum)] ring-3 ring-plum"
       style={minHeight ? { minHeight, transition: 'min-height 250ms ease-out' } : undefined}
     >
       {photoUrl ? (
         <img src={photoUrl} alt={name} className="aspect-video w-full bg-gray-200 object-cover" />
       ) : (
-        <div className={`relative flex aspect-[16/10] w-full items-center justify-center bg-gradient-to-br ${style.bg}`}>
+        <div className={`relative flex aspect-[16/10] w-full items-center justify-center ${style.bg}`}>
           <span className="animate-float text-8xl drop-shadow-sm motion-reduce:animate-none" aria-hidden="true">
             {style.emoji}
           </span>

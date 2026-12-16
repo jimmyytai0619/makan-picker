@@ -51,12 +51,13 @@ export default function ResultScreen({ restaurant, isFavourite, onFavourite, onB
       <RestaurantCard restaurant={restaurant} />
 
       <div className="mt-auto flex flex-col gap-3">
+        {/* Sized so "🗺️ Google Maps" fits inside its outline, even on a 320 px phone. */}
         <div className="grid grid-cols-2 gap-3">
           <a
             href={mapsUrl}
             target="_blank"
             rel="noreferrer"
-            className="rounded-full bg-candy-pink py-4 text-center font-black text-white shadow-lg shadow-candy-pink/30 transition active:scale-95"
+            className="sticker-button rounded-full bg-candy-pink whitespace-nowrap px-2 py-4 text-center text-sm font-black text-white min-[360px]:text-[15px] min-[400px]:text-base hover:bg-candy-pink-deep"
           >
             🗺️ Google Maps
           </a>
@@ -64,7 +65,7 @@ export default function ResultScreen({ restaurant, isFavourite, onFavourite, onB
             href={wazeUrl}
             target="_blank"
             rel="noreferrer"
-            className="rounded-full bg-candy-blue py-4 text-center font-black text-white shadow-lg shadow-candy-blue/30 transition active:scale-95"
+            className="sticker-button rounded-full bg-candy-blue whitespace-nowrap px-2 py-4 text-center text-sm font-black text-white min-[360px]:text-[15px] min-[400px]:text-base"
           >
             🚗 Waze
           </a>

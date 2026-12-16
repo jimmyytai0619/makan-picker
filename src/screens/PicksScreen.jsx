@@ -44,7 +44,7 @@ export default function PicksScreen({ picks, remainingCount, onOpen, onRemove, o
         {count >= 2 && (
           <button
             onClick={onSpin}
-            className="rounded-full bg-candy-pink py-4 text-lg font-extrabold text-white shadow-lg shadow-candy-pink/30 transition active:scale-95"
+            className="sticker-button rounded-full bg-candy-pink py-4 text-lg font-extrabold text-white hover:bg-candy-pink-deep"
           >
             🎡 Can't choose? Spin my picks
           </button>

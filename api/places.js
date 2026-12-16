@@ -193,7 +193,9 @@ export async function fetchFromOverpass(query, servers = OVERPASS_SERVERS, timeo
 /**
  * The backup search. Returns places in the SAME shape Overpass uses
  * ({ type, id, lat, lon, tags }), so the app can't tell the difference.
- * @returns {Promise<{ elements: any[], server: string }>}
+ * @returns {Promise<{ elements: any[], server: string, limited: boolean }>}
+ *   limited: there were more places further out than the most we ask for, so
+ *   the answer only reaches part of the way (busy areas such as central KL)
  */
 export async function fetchFromGeoapify({ lat, lng, radiusKm, types }, apiKey, timeoutMs = GEOAPIFY_TIMEOUT_MS, stop = undefined) {
   const categories = [...new Set(types.map((type) => GEOAPIFY_CATEGORIES[type]))]
@@ -210,10 +212,12 @@ export async function fetchFromGeoapify({ lat, lng, radiusKm, types }, apiKey, t
     })
     return url
   }
+  const notNeeded = new AbortController() // the first page wasn't full: drop the others
   const fetchPage = async (offset) => {
     let response
+    const signal = withStop(AbortSignal.timeout(timeoutMs), stop)
     try {
-      response = await fetch(pageUrl(offset), { signal: withStop(AbortSignal.timeout(timeoutMs), stop) })
+      response = await fetch(pageUrl(offset), { signal: offset > 0 ? AbortSignal.any([signal, notNeeded.signal]) : signal })
     } catch (err) {
       throw new Error(`Geoapify failed -> ${err.name}`)
     }
@@ -223,20 +227,31 @@ export async function fetchFromGeoapify({ lat, lng, radiusKm, types }, apiKey, t
     return Array.isArray(data?.features) ? data.features : []
   }
 
-  const pages = [await fetchPage(0)]
-  // A full page means there are more places further out (busy areas such as
-  // George Town hit 500 within 2 km). Ask for the next pages all at once, not
-  // one after another, so it takes about as long as one page. A later page that
-  // fails is left out: the nearer places are still right.
-  if (pages[0].length === GEOAPIFY_LIMIT) {
-    const offsets = Array.from({ length: GEOAPIFY_MAX_PAGES - 1 }, (_, i) => (i + 1) * GEOAPIFY_LIMIT)
-    const more = await Promise.allSettled(offsets.map(fetchPage))
-    for (const page of more) {
+  // Ask for every page at the same time: one after another took twice as long
+  // (13 s for central KL). A full page means there are more places further out
+  // (busy areas such as George Town hit 500 within 2 km). Pages come nearest
+  // first, so a later page that fails is left out and the nearer places are
+  // still right.
+  const requests = Array.from({ length: GEOAPIFY_MAX_PAGES }, (_, i) => fetchPage(i * GEOAPIFY_LIMIT))
+  for (const request of requests.slice(1)) request.catch(() => {}) // waited for below, or not needed
+  let first
+  try {
+    first = await requests[0]
+  } catch (err) {
+    notNeeded.abort()
+    throw err
+  }
+  const pages = [first]
+  if (first.length < GEOAPIFY_LIMIT) {
+    notNeeded.abort()
+  } else {
+    for (const page of await Promise.allSettled(requests.slice(1))) {
       if (page.status !== 'fulfilled') break
       pages.push(page.value)
       if (page.value.length < GEOAPIFY_LIMIT) break // the last page
     }
   }
+  const limited = pages.at(-1).length === GEOAPIFY_LIMIT
 
   const seen = new Set()
   const elements = []
@@ -247,7 +262,7 @@ export async function fetchFromGeoapify({ lat, lng, radiusKm, types }, apiKey, t
     seen.add(key)
     elements.push(element)
   }
-  return { elements, server: 'api.geoapify.com' }
+  return { elements, server: 'api.geoapify.com', limited }
 }
 
 /**
@@ -398,11 +413,13 @@ export default async function handler(req, res) {
 
   const started = Date.now()
   try {
-    const { elements, server } = await findPlaces(params)
+    const { elements, server, limited } = await findPlaces(params)
     return sendJson(
       res,
       200,
-      { elements: elements.map(trimElement) },
+      // limited: the backup stopped at its most places, nearest first, before
+      // the edge of the circle. The app then says how far the answer reaches.
+      { elements: elements.map(trimElement), ...(limited ? { limited: true } : {}) },
       {
         // s-maxage: Vercel's CDN keeps this answer for 1 day, so the same
         // search from anyone is instant and doesn't hit Overpass again.
