@@ -112,6 +112,7 @@ export default function SwipeScreen({
   }
 
   function handleUndo() {
+    if (exit) return // a card is still flying away
     setCameBack(true)
     onUndo()
   }
@@ -237,21 +238,24 @@ export default function SwipeScreen({
         </div>
       )}
 
+      {/* While a card flies away, taps are ignored but the buttons are NOT greyed out:
+          dimming them on every swipe looked like a flicker. */}
       <ActionButtons
-        onSkip={() => setExit('left')}
-        onLike={() => setExit('right')}
+        onSkip={() => { if (exit === null) setExit('left') }}
+        onLike={() => { if (exit === null) setExit('right') }}
         onUndo={handleUndo}
         canUndo={canUndo}
-        disabled={exit !== null}
       />
 
       {/* From 2 picks on: let the wheel choose, any time (no pop-up interrupting the swiping) */}
       {likedCount >= 2 && (
-        <div className="flex flex-col items-center gap-1">
+        <div className="flex animate-pop flex-col items-center gap-1">
+          {/* Same flat sticker look as the home page's main button. Ignored while a card
+              is still flying away (not greyed out, so it doesn't flicker on every swipe). */}
           <button
-            onClick={onSpinPicks}
-            disabled={exit !== null}
-            className="w-full animate-pop rounded-full bg-gradient-to-r from-candy-pink to-[#ff9ab9] py-4 text-lg font-black text-white shadow-lg shadow-candy-pink/30 transition hover:scale-[1.02] active:scale-95 disabled:opacity-50"
+            type="button"
+            onClick={() => { if (exit === null) onSpinPicks() }}
+            className="sticker-button w-full rounded-full bg-candy-pink py-4 text-lg font-black text-white hover:bg-candy-pink-deep"
           >
             🎡 Spin my {likedCount} picks!
           </button>

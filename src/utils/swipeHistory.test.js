@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { undoLastSwipe } from './swipeHistory'
+import { resumeIndex, undoLastSwipe } from './swipeHistory'
 
 const places = ['a', 'b', 'c', 'd'].map((id) => ({ id: `osm-node-${id}`, name: id.toUpperCase() }))
 const [A, B, C] = places
@@ -49,5 +49,34 @@ describe('undoLastSwipe', () => {
     ]
     const withoutB = places.filter((p) => p.id !== B.id)
     expect(undoLastSwipe(history, withoutB)).toEqual({ history: [], index: 0, entry: { id: A.id, liked: false } })
+  })
+})
+
+describe('resumeIndex', () => {
+  const D = places[3]
+  it('starts at the first card when nothing was swiped', () => {
+    expect(resumeIndex([], places)).toBe(0)
+  })
+
+  it('carries on just after the last swiped card', () => {
+    expect(resumeIndex([{ id: A.id, liked: true }, { id: B.id, liked: false }], places)).toBe(2)
+  })
+
+  it('still works when a swiped place is no longer in the list', () => {
+    // B was swiped but is now hidden: C moved up to position 1
+    expect(resumeIndex([{ id: A.id, liked: false }, { id: B.id, liked: true }], [A, C, D])).toBe(1)
+  })
+
+  it('never shows a swiped card again, even if the order changed', () => {
+    expect(resumeIndex([{ id: C.id, liked: true }], [A, C, B, D])).toBe(2)
+  })
+
+  it('says "all done" when every card was swiped', () => {
+    const all = places.map((p) => ({ id: p.id, liked: false }))
+    expect(resumeIndex(all, places)).toBe(4)
+  })
+
+  it('starts again when the reopened list has none of the swiped places', () => {
+    expect(resumeIndex([{ id: 'osm-node-zzz', liked: true }], places)).toBe(0)
   })
 })
