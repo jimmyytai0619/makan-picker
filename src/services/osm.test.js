@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { locationCandidates, malaysianQuery, searchNearbyPlaces } from './osm'
+import { SEARCH_GRID_DEGREES, locationCandidates, malaysianQuery, searchNearbyPlaces, toSearchGrid } from './osm'
+import { SEARCH_MARGIN_METERS } from '../../api/places'
+import { distanceInKm } from '../utils/geo'
 
 // A fake server answer, shaped like what fetch() gives back.
 const answer = (status, body) => ({ ok: status >= 200 && status < 300, status, json: async () => body })
@@ -227,5 +229,44 @@ describe('malaysianQuery', () => {
     expect(malaysianQuery('Kingsgate')).toBe('Kingsgate')
     expect(malaysianQuery('Sgx Tmnx')).toBe('Sgx Tmnx')
     expect(malaysianQuery('  Mid   Valley ')).toBe('Mid Valley')
+  })
+})
+
+describe('nearby searches share one saved answer', () => {
+  it('moves a search centre to the nearest grid point', () => {
+    expect(toSearchGrid(3.10153)).toBe('3.102')
+    expect(toSearchGrid(101.68515)).toBe('101.685')
+    expect(toSearchGrid(3.1004)).toBe('3.099') // 3.1004 is nearer 3.099 than 3.102
+    expect(toSearchGrid(-0.0001)).toBe('0.000') // never "-0.000"
+  })
+
+  it('the server margin covers the biggest possible move to a grid point', () => {
+    // Worst case: halfway between grid points in both directions, at the equator
+    // (a degree of longitude is longest there).
+    const half = SEARCH_GRID_DEGREES / 2
+    const biggestMoveM = distanceInKm({ lat: 0, lng: 0 }, { lat: half, lng: half }) * 1000
+    expect(biggestMoveM).toBeLessThanOrEqual(SEARCH_MARGIN_METERS)
+    // And for every real spot: the grid point is never further than the margin.
+    for (let i = 0; i < 2000; i++) {
+      const spot = { lat: -10 + Math.random() * 30, lng: 95 + Math.random() * 25 }
+      const grid = { lat: Number(toSearchGrid(spot.lat)), lng: Number(toSearchGrid(spot.lng)) }
+      expect(distanceInKm(spot, grid) * 1000).toBeLessThanOrEqual(SEARCH_MARGIN_METERS)
+    }
+  })
+
+  it('two searches 150 m apart ask the server once, and each keeps only its own exact radius', async () => {
+    // Both centres move to the grid point 6.900, 103.200.
+    const atKm = (km) => 6.9 + km / 111.2 // a place that many km north of 6.900
+    const fetch = vi.fn().mockResolvedValue(answer(200, { elements: [
+      { type: 'node', id: 1, lat: atKm(0.5), lon: 103.2, tags: { name: 'Near', amenity: 'cafe' } },
+      { type: 'node', id: 2, lat: atKm(1.05), lon: 103.2, tags: { name: 'Edge', amenity: 'cafe' } },
+    ] }))
+    vi.stubGlobal('fetch', fetch)
+    const north = await searchNearbyPlaces({ center: { lat: atKm(0.07), lng: 103.2 }, radiusKm: 1, placeTypes: ['cafe'] })
+    const south = await searchNearbyPlaces({ center: { lat: atKm(-0.08), lng: 103.2 }, radiusKm: 1, placeTypes: ['cafe'] })
+    expect(fetch).toHaveBeenCalledTimes(1) // the second search used the saved answer
+    expect(new URL(fetch.mock.calls[0][0], 'http://x').searchParams.get('lat')).toBe('6.900')
+    expect(north.map((p) => p.name)).toEqual(['Near', 'Edge']) // Edge is 0.98 km away: in
+    expect(south.map((p) => p.name)).toEqual(['Near']) // Edge is 1.13 km away: out
   })
 })

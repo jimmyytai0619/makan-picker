@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import handler, { GEOAPIFY_CATEGORIES, PLACE_TYPES, buildQuery, fetchFromOverpass, findPlaces, geoapifyToElement, parseParams } from './places'
+import handler, { GEOAPIFY_CATEGORIES, PLACE_TYPES, buildQuery, fetchFromGeoapify, fetchFromOverpass, findPlaces, geoapifyToElement, parseParams } from './places'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -67,7 +67,7 @@ describe('places query', () => {
     }])
     const backupUrl = new URL(fetch.mock.calls.at(-1)[0])
     expect(backupUrl.searchParams.get('categories')).toBe('catering.cafe')
-    expect(backupUrl.searchParams.get('filter')).toBe('circle:101.68700,3.13900,1020')
+    expect(backupUrl.searchParams.get('filter')).toBe('circle:101.68700,3.13900,1240')
   })
 
   it('does not call the backup when no Geoapify key is set', async () => {
@@ -210,5 +210,49 @@ describe('places query', () => {
     // food places stay, also when a second, non-food tag is present
     expect(geoapifyToElement(place({ shop: 'beverages' }), all)?.tags.shop).toBe('beverages')
     expect(geoapifyToElement(place({ amenity: 'restaurant', shop: 'alcohol' }), all)?.tags.amenity).toBe('restaurant')
+  })
+
+  describe('more than 500 places from the backup', () => {
+    const feature = (id) => ({ properties: { name: `Place ${id}`, lat: 3.139, lon: 101.687, categories: ['catering.cafe'], datasource: { raw: { osm_id: id, osm_type: 'n', amenity: 'cafe' } } } })
+    const page = (from, count) => ({ ok: true, json: async () => ({ features: Array.from({ length: count }, (_, i) => feature(from + i + 1)) }) })
+    const offsetOf = (url) => Number(new URL(url).searchParams.get('offset') ?? 0)
+
+    it('asks for one page when it is not full', async () => {
+      const fetch = vi.fn(async () => page(0, 120))
+      vi.stubGlobal('fetch', fetch)
+      const result = await fetchFromGeoapify(searchParams(), 'key')
+      expect(result.elements).toHaveLength(120)
+      expect(fetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('asks for the next pages together when the first is full, and keeps them in order', async () => {
+      const fetch = vi.fn(async (url) => {
+        const offset = offsetOf(url)
+        if (offset === 0) return page(0, 500)
+        if (offset === 500) return page(500, 500)
+        if (offset === 1000) return page(1000, 37)
+        return page(2000, 0)
+      })
+      vi.stubGlobal('fetch', fetch)
+      const result = await fetchFromGeoapify(searchParams(), 'key')
+      expect(result.elements).toHaveLength(1037)
+      expect(result.elements[0].id).toBe(1)
+      expect(result.elements.at(-1).id).toBe(1037)
+      expect(fetch.mock.calls.map(([url]) => offsetOf(url))).toEqual([0, 500, 1000, 1500])
+    })
+
+    it('keeps the nearer places when a later page fails, and skips places on two pages', async () => {
+      const fetch = vi.fn(async (url) => {
+        const offset = offsetOf(url)
+        if (offset === 0) return page(0, 500)
+        if (offset === 500) return page(499, 500) // starts with place 500 again
+        if (offset === 1000) return { ok: false, status: 429 }
+        return page(1500, 500)
+      })
+      vi.stubGlobal('fetch', fetch)
+      const result = await fetchFromGeoapify(searchParams(), 'key')
+      expect(result.elements).toHaveLength(999) // 1–500 and 501–999, nothing after the failed page
+      expect(new Set(result.elements.map((e) => e.id)).size).toBe(999)
+    })
   })
 })

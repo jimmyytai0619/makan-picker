@@ -25,7 +25,7 @@ const PLACES_API_URL = '/api/places' // same website, so no CORS problems
 
 // Bump this whenever api/places.js starts sending new data. It changes the URL,
 // so Vercel's CDN can't hand out an old cached answer that's missing it.
-const PLACES_API_VERSION = '7' // 7: the server drops non-food places from the Geoapify backup
+const PLACES_API_VERSION = '8' // 8: search centres on a 0.003° grid, server margin 240 m (7: food-only backup)
 
 // Our server tries 2 Overpass servers (12 s each), so wait a little longer than that.
 const PLACES_TIMEOUT_MS = 30000
@@ -261,16 +261,28 @@ async function fetchPlaces(url) {
   }
 }
 
+/** The search grid's step in degrees: 0.003° is about 330 m in Malaysia. */
+export const SEARCH_GRID_DEGREES = 0.003
+
+/** A coordinate moved to the nearest grid point, as text ("3.078"). */
+export function toSearchGrid(value) {
+  const snapped = Math.round(value / SEARCH_GRID_DEGREES) * SEARCH_GRID_DEGREES
+  return (Object.is(snapped, -0) ? 0 : snapped).toFixed(3)
+}
+
 /**
  * @param {{ center: import('../models').LatLng, radiusKm: number, placeTypes: string[] }} options
  * @returns {Promise<import('../models').Restaurant[]>} sorted nearest first
  */
 export async function searchNearbyPlaces({ center, radiusKm, placeTypes }) {
   const params = new URLSearchParams({
-    // Rounded to ~10 m, so nearby searches can share a cached answer without
-    // moving a 1 km boundary enough to lose a venue. Distances use the exact center.
-    lat: center.lat.toFixed(4),
-    lng: center.lng.toFixed(4),
+    // Moved to the nearest point of a ~330 m grid, so everyone searching from
+    // the same few streets (and you, searching again from home with a slightly
+    // different GPS fix) gets the SAME saved answer from Vercel: instant.
+    // The server searches SEARCH_MARGIN_METERS wider to make up for the move,
+    // and mapPlaces keeps only places within radiusKm of the EXACT centre.
+    lat: toSearchGrid(center.lat),
+    lng: toSearchGrid(center.lng),
     radiusKm: String(radiusKm),
     types: placeTypes.join(','),
     v: PLACES_API_VERSION,

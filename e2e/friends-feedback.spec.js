@@ -122,9 +122,10 @@ test('GPS: searches around the exact phone position and says how exact it is', a
   await page.getByRole('slider').fill('1')
   await page.getByRole('button', { name: 'Start swiping 💘' }).click()
   await expect(page.getByRole('heading', { name: 'Faber Cafe' })).toBeVisible()
-  // The search centre is rounded to 4 decimals (about 10 m); the server adds a 20 m margin for that.
-  expect(Math.abs(Number(asked.searchParams.get('lat')) - 3.10153)).toBeLessThan(0.0001)
-  expect(Math.abs(Number(asked.searchParams.get('lng')) - 101.68515)).toBeLessThan(0.0001)
+  // The search centre is moved to the nearest point of a 0.003° grid (shared answers);
+  // the server searches 240 m wider for that, and distances use the exact position.
+  expect(asked.searchParams.get('lat')).toBe('3.102')
+  expect(asked.searchParams.get('lng')).toBe('101.685')
   // Faber Cafe is at 3.1016, 101.6852: 9.6 m from the phone, shown as "10 m".
   await expect(page.getByText(/(^|\s)10 m straight-line/)).toBeVisible()
 })
