@@ -14,9 +14,11 @@ const linkPill = 'inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-x
  * Shows one place: a big emoji on a pastel background, the name, where it is,
  * little info chips and link pills. Every field except name can be missing.
  *
- * @param {{ restaurant: import('../models').Restaurant }} props
+ * `minHeight` (swipe stack only) makes every card in the stack the same height.
+ *
+ * @param {{ restaurant: import('../models').Restaurant, minHeight?: number }} props
  */
-export default function RestaurantCard({ restaurant }) {
+export default function RestaurantCard({ restaurant, minHeight }) {
   const {
     name,
     category,
@@ -39,7 +41,10 @@ export default function RestaurantCard({ restaurant }) {
   const websiteLink = safeWebsiteUrl(website)
 
   return (
-    <article className="overflow-hidden rounded-[2rem] bg-white shadow-xl shadow-candy-pink/15 ring-1 ring-candy-pink-soft">
+    <article
+      className="overflow-hidden rounded-[2rem] bg-white shadow-xl shadow-candy-pink/15 ring-1 ring-candy-pink-soft"
+      style={minHeight ? { minHeight, transition: 'min-height 250ms ease-out' } : undefined}
+    >
       {photoUrl ? (
         <img src={photoUrl} alt={name} className="aspect-video w-full bg-gray-200 object-cover" />
       ) : (

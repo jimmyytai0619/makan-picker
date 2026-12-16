@@ -15,7 +15,7 @@ import { cleanFilters, readStored, writeStored, loadPreviousSearch, validPlaces 
 import { ALL_PLACE_TYPES } from './data/placeTypes'
 import { shortPlaceLabel } from './utils/address'
 import { searchNearbyPlaces } from './services/osm'
-import { addOpenStatus } from './utils/openingHours'
+import { addOpenStatus, preloadOpeningHours } from './utils/openingHours'
 import { markSavedPlaces, matchesKeywords, savedCafeToRestaurant, shuffle, withoutRecent } from './utils/results'
 import { addLike } from './utils/likes'
 import { resumeIndex, undoLastSwipe } from './utils/swipeHistory'
@@ -44,6 +44,7 @@ export default function App() {
   useEffect(() => writeStored('filters', filters), [filters])
   // A new screen starts at the top, not wherever the last one was scrolled to.
   useEffect(() => { window.scrollTo(0, 0) }, [screen])
+  useEffect(() => { preloadOpeningHours() }, []) // the first search then doesn't wait for this big library
   // Signed-in person's lists live in Supabase (see hooks/useAccount.js).
   // Signed out, they're empty and saving asks people to sign in first.
   const account = useAccount()

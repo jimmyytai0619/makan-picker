@@ -161,10 +161,17 @@ test('swiping is steady: the buttons stay put and the card behind grows into pla
   await page.mouse.move(box.x + box.width / 2 + 160, box.y + 100, { steps: 5 })
   await page.mouse.up()
 
+  // No empty gap under a short card: every card in the stack is the same height.
+  const gapUnderCard = () => page.evaluate(() => {
+    const card = document.querySelector('.cursor-grab article').getBoundingClientRect()
+    const hint = [...document.querySelectorAll('p')].find(p => p.textContent.startsWith('Swipe right'))
+    return Math.round(hint.getBoundingClientRect().top - card.bottom)
+  })
   for (const n of [2, 3, 4]) {
     if (n > 2) await page.getByRole('button', { name: 'Skip', exact: true }).click()
     await expect(page.getByText(`${n} / 4`)).toBeVisible()
     await page.waitForTimeout(350)
     expect(await likeY()).toBe(first)
+    expect(await gapUnderCard()).toBeLessThan(40)
   }
 })
