@@ -22,7 +22,7 @@ export default function PlaceRow({ place, onOpen, onRemove }) {
     <li className="flex items-center gap-3 rounded-3xl bg-white p-3 shadow-sm ring-1 ring-candy-pink-soft">
       <button type="button" onClick={() => onOpen(place)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
         <span
-          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-3xl ${style.bg}`}
+          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-3xl ${style.bg}`}
         >
           {style.emoji}
         </span>

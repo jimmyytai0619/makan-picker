@@ -106,11 +106,28 @@ describe('shortPlaceLabel', () => {
     expect(label.length).toBeLessThanOrEqual(41)
   })
 
+  it('keeps the area you picked whole when the state would push it over', () => {
+    // Real Nominatim names (Dec 2026).
+    expect(shortPlaceLabel('Kuala Lumpur City Centre (KLCC), Bukit Bintang, Kuala Lumpur, 50088, Malaysia')).toBe('Kuala Lumpur City Centre (KLCC)')
+    expect(shortPlaceLabel('KLCC, 156, Jalan Ampang, Kampung Sungai Baru, Kampung Paya, Kampung Cendana, Kuala Lumpur, 50088, Malaysia'))
+      .toBe('KLCC, Jalan Ampang, Kuala Lumpur')
+  })
+
+  it('says "Kuala Lumpur" instead of the long federal territory name', () => {
+    expect(shortPlaceLabel('Taman Sri Bahagia, Mukim Batu, Kuala Lumpur, Wilayah Persekutuan Kuala Lumpur, 52100, Malaysia'))
+      .toBe('Taman Sri Bahagia, Kuala Lumpur') // 3 parts would be 43 letters
+    expect(shortPlaceLabel('Taman Sri Bahagia Indah Permai Jaya Utama, Jalan Bunga Raya, Kuala Lumpur, Wilayah Persekutuan Kuala Lumpur, 52100, Malaysia'))
+      .toBe('Taman Sri Bahagia Indah…, Kuala Lumpur')
+    expect(shortPlaceLabel('Presint 1, Putrajaya, Federal Territory of Putrajaya, 62000, Malaysia')).toBe('Presint 1, Putrajaya')
+  })
+
   it('never makes any name longer than about 40 letters', () => {
     const names = [
       'SS15, Persiaran Jengka, Pusat Bandar Subang Jaya, Subang Jaya City Council, Petaling, Selangor, 47500, Malaysia',
       'Kampung Baru Sungai Buloh Dalam Yang Sangat Panjang Sekali Namanya, Malaysia',
       'George Town, Timur Laut, Penang Island City Council, Penang, 10200, Malaysia',
+      'Taman Sri Bahagia Indah Permai Jaya Utama, Jalan Bunga Raya Kembang Semerbak, Kampung Baru Sungai Ular, Mukim Batu, Kuala Lumpur, Wilayah Persekutuan Kuala Lumpur, 52100, Malaysia',
+      'Kuala Lumpur City Centre (KLCC), Bukit Bintang, Kuala Lumpur, 50088, Malaysia',
     ]
     for (const name of names) expect(shortPlaceLabel(name).length).toBeLessThanOrEqual(41)
   })

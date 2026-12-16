@@ -18,7 +18,7 @@ import { searchNearbyPlaces } from './services/osm'
 import { addOpenStatus, preloadOpeningHours } from './utils/openingHours'
 import { markSavedPlaces, matchesKeywords, savedCafeToRestaurant, shuffle, withoutRecent } from './utils/results'
 import { addLike } from './utils/likes'
-import { resumeIndex, undoLastSwipe } from './utils/swipeHistory'
+import { cleanSwipes, resumeIndex, undoLastSwipe } from './utils/swipeHistory'
 import { WHEEL_MAX, pickForWheel } from './utils/roulette'
 
 // The screens, as constants so a typo is an error instead of a blank page.
@@ -40,6 +40,9 @@ export default function App() {
   const [results, setResults] = useState([])
   const [previousSearch, setPreviousSearch] = useState(loadPreviousSearch)
   const [resultsUpdatedAt, setResultsUpdatedAt] = useState(null)
+  // Busy areas only: how far the places really reach when the map stopped
+  // before the chosen distance (null = the whole distance is covered).
+  const [resultsReachKm, setResultsReachKm] = useState(null)
   const [usingPrevious, setUsingPrevious] = useState(false)
   useEffect(() => writeStored('filters', filters), [filters])
   // A new screen starts at the top, not wherever the last one was scrolled to.
@@ -71,6 +74,12 @@ export default function App() {
   const [swipeIndex, setSwipeIndex] = useState(0)
   // Every swipe so far ({ id, liked }, oldest first), so ↩️ can undo them one by one.
   const [swipeHistory, setSwipeHistory] = useState([])
+  // Kept on the phone with the time of the results it belongs to, so "Reopen
+  // previous results" carries on at the same card even after a reload.
+  const [savedSwipes] = useState(() => cleanSwipes(readStored('swipe-history', null)))
+  useEffect(() => {
+    if (resultsUpdatedAt !== null) writeStored('swipe-history', { updatedAt: resultsUpdatedAt, history: swipeHistory })
+  }, [resultsUpdatedAt, swipeHistory])
   // The wheel: which list it draws from ('all' = every place found, 'picks' = your likes)
   // and the (up to 12) places currently on it.
   const [wheel, setWheel] = useState({ source: 'all', places: [] })
@@ -97,13 +106,16 @@ export default function App() {
 
   // --- Event handlers ---
 
-  /** Every place that matches the filters: My Cafes (shuffled) or the map (nearest first). */
+  /**
+   * Every place that matches the filters: My Cafes (shuffled) or the map (nearest first),
+   * and how far the map's places reach in a busy area (see searchNearbyPlaces).
+   */
   async function findPlaces(newFilters) {
     if (newFilters.source === 'saved') {
       const places = savedCafes
         .map(savedCafeToRestaurant)
         .filter((place) => matchesKeywords(place, newFilters.cuisineKeyword))
-      return shuffle(places)
+      return { places: shuffle(places), reachKm: null }
     }
 
     const rawPlaces = await searchNearbyPlaces({
@@ -118,7 +130,7 @@ export default function App() {
       .filter((place) => matchesKeywords(place, newFilters.cuisineKeyword))
     // Saved cafes first, then nearest. places is already sorted by distance,
     // and sort() keeps that order for ties, so this is all we need.
-    return [...matching].sort((a, b) => Number(b.isSaved) - Number(a.isSaved))
+    return { places: [...matching].sort((a, b) => Number(b.isSaved) - Number(a.isSaved)), reachKm: rawPlaces.reachKm ?? null }
   }
 
   // `async` because it waits for the network.
@@ -137,15 +149,16 @@ export default function App() {
       // Do not cut off a dense area after an arbitrary number of nearby places.
       // The swipe view renders only its current cards and the wheel samples 12,
       // so keeping the complete, deduplicated result set is still lightweight.
-      const found = await findPlaces(newFilters)
+      const { places: found, reachKm } = await findPlaces(newFilters)
       if (searchId !== searchIdRef.current) return // cancelled while waiting
       const eligible = found.filter(p => !newFilters.hideClosed || p.openStatus !== 'closed')
       setResults(eligible)
+      setResultsReachKm(reachKm)
       setUsingPrevious(false)
       const updatedAt = Date.now()
       setResultsUpdatedAt(updatedAt)
       if (newFilters.source === 'nearby' && found.length > 0) {
-        const snapshot = { filters: newFilters, places: found, updatedAt }
+        const snapshot = { filters: newFilters, places: found, updatedAt, reachKm }
         setPreviousSearch(snapshot)
         writeStored('previous-search', snapshot)
       }
@@ -173,12 +186,12 @@ export default function App() {
     // here used to throw them away without asking.
     // Reopening the results you were just swiping carries on where you were
     // (with undo); older results start again from the first card.
-    const sameResults = results.length > 0 && resultsUpdatedAt === previousSearch.updatedAt
-    const history = sameResults ? swipeHistory : []
-    if (!sameResults) {
-      setSwipeIndex(0)
-      setSwipeHistory([])
-    }
+    // After a reload nothing is on screen yet: use the swipes kept on the phone.
+    const afterReload = results.length === 0 && savedSwipes?.updatedAt === previousSearch.updatedAt
+    const sameResults = afterReload || (results.length > 0 && resultsUpdatedAt === previousSearch.updatedAt)
+    const history = afterReload ? savedSwipes.history : sameResults ? swipeHistory : []
+    setSwipeHistory(history)
+    if (!sameResults) setSwipeIndex(0)
     setResultsUpdatedAt(previousSearch.updatedAt)
     setUsingPrevious(true)
     const requestId = searchIdRef.current
@@ -189,6 +202,7 @@ export default function App() {
     if (requestId !== searchIdRef.current) return
     const eligible = places.filter(p => !previousSearch.filters.hideClosed || p.openStatus !== 'closed')
     setResults(eligible)
+    setResultsReachKm(previousSearch.reachKm ?? null)
     if (sameResults) {
       // The same filtering as visibleResults, on the list just loaded.
       const stack = eligible.filter(p => !removedIds.has(p.id))
@@ -322,6 +336,7 @@ export default function App() {
             restaurants={visibleResults}
             locationLabel={shortPlaceLabel(filters.location?.label)}
             radiusKm={filters.maxDistanceKm}
+            reachKm={resultsReachKm}
             isNearby={filters.source === 'nearby'}
             currentIndex={swipeIndex}
             likedCount={likedRestaurants.length}

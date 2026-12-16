@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resumeIndex, undoLastSwipe } from './swipeHistory'
+import { cleanSwipes, resumeIndex, undoLastSwipe } from './swipeHistory'
 
 const places = ['a', 'b', 'c', 'd'].map((id) => ({ id: `osm-node-${id}`, name: id.toUpperCase() }))
 const [A, B, C] = places
@@ -78,5 +78,19 @@ describe('resumeIndex', () => {
 
   it('starts again when the reopened list has none of the swiped places', () => {
     expect(resumeIndex([{ id: 'osm-node-zzz', liked: true }], places)).toBe(0)
+  })
+})
+
+describe('cleanSwipes', () => {
+  it('keeps good swipes and drops broken ones', () => {
+    expect(cleanSwipes({ updatedAt: 5, history: [{ id: 'a', liked: true }, { id: 3, liked: true }, null, { id: 'b', liked: false, wasFavourite: false }] }))
+      .toEqual({ updatedAt: 5, history: [{ id: 'a', liked: true }, { id: 'b', liked: false, wasFavourite: false }] })
+  })
+
+  it('ignores anything that is not a saved swipe list', () => {
+    expect(cleanSwipes(null)).toBeNull()
+    expect(cleanSwipes('x')).toBeNull()
+    expect(cleanSwipes({ updatedAt: '5', history: [] })).toBeNull()
+    expect(cleanSwipes({ updatedAt: 5, history: 'a' })).toBeNull()
   })
 })

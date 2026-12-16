@@ -112,6 +112,23 @@ describe('places query', () => {
     expect(headers['X-Backup-Tried']).toBe('yes')
   })
 
+  it('tells the app when the backup answer stops before the edge of the circle', async () => {
+    vi.stubEnv('GEOAPIFY_API_KEY', 'test-key')
+    const feature = (id) => ({ properties: { name: `Place ${id}`, lat: 3.139, lon: 101.687, categories: ['catering.cafe'], datasource: { raw: { osm_id: id, osm_type: 'n', amenity: 'cafe' } } } })
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      if (!String(url).includes('geoapify')) return { ok: false, status: 503 } // every free server down
+      const offset = Number(new URL(url).searchParams.get('offset') ?? 0)
+      return { ok: true, json: async () => ({ features: Array.from({ length: 500 }, (_, i) => feature(offset + i + 1)) }) }
+    }))
+    const res = { setHeader: vi.fn(), end: vi.fn() }
+
+    await handler({ method: 'GET', url: '/api/places?lat=3.139&lng=101.687&radiusKm=10&types=cafe' }, res)
+    expect(res.statusCode).toBe(200)
+    const body = JSON.parse(res.end.mock.calls[0][0])
+    expect(body.elements).toHaveLength(2000)
+    expect(body.limited).toBe(true)
+  })
+
   it('still lets the app retry when no backup is set up', async () => {
     vi.stubEnv('GEOAPIFY_API_KEY', '')
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503 })))
@@ -180,7 +197,7 @@ describe('places query', () => {
       const fetch = vi.fn(async (url, init) => (isBackup(url) ? empty : wait(150, { ok: false, status: 504 }, init.signal)))
       vi.stubGlobal('fetch', fetch)
       const result = await findPlaces(searchParams(), 'key', options)
-      expect(result).toEqual({ elements: [], server: 'api.geoapify.com' })
+      expect(result).toEqual({ elements: [], server: 'api.geoapify.com', limited: false })
     })
 
     it('still reports "every source failed" when both fail', async () => {
@@ -217,12 +234,26 @@ describe('places query', () => {
     const page = (from, count) => ({ ok: true, json: async () => ({ features: Array.from({ length: count }, (_, i) => feature(from + i + 1)) }) })
     const offsetOf = (url) => Number(new URL(url).searchParams.get('offset') ?? 0)
 
-    it('asks for one page when it is not full', async () => {
-      const fetch = vi.fn(async () => page(0, 120))
+    it('asks for every page at once, and drops the rest when the first is not full', async () => {
+      const signals = []
+      const fetch = vi.fn((url, { signal }) => {
+        signals.push(signal)
+        if (offsetOf(url) === 0) return Promise.resolve(page(0, 120))
+        return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('stopped', 'AbortError'))))
+      })
       vi.stubGlobal('fetch', fetch)
       const result = await fetchFromGeoapify(searchParams(), 'key')
       expect(result.elements).toHaveLength(120)
-      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(result.limited).toBe(false)
+      expect(fetch.mock.calls.map(([url]) => offsetOf(url))).toEqual([0, 500, 1000, 1500]) // sent together, not one by one
+      expect(signals.slice(1).every((signal) => signal.aborted)).toBe(true)
+    })
+
+    it('says the answer is limited when every page is full', async () => {
+      vi.stubGlobal('fetch', vi.fn(async (url) => page(offsetOf(url), 500)))
+      const result = await fetchFromGeoapify(searchParams(), 'key')
+      expect(result.elements).toHaveLength(2000)
+      expect(result.limited).toBe(true)
     })
 
     it('asks for the next pages together when the first is full, and keeps them in order', async () => {
@@ -238,6 +269,7 @@ describe('places query', () => {
       expect(result.elements).toHaveLength(1037)
       expect(result.elements[0].id).toBe(1)
       expect(result.elements.at(-1).id).toBe(1037)
+      expect(result.limited).toBe(false)
       expect(fetch.mock.calls.map(([url]) => offsetOf(url))).toEqual([0, 500, 1000, 1500])
     })
 
@@ -252,6 +284,7 @@ describe('places query', () => {
       vi.stubGlobal('fetch', fetch)
       const result = await fetchFromGeoapify(searchParams(), 'key')
       expect(result.elements).toHaveLength(999) // 1–500 and 501–999, nothing after the failed page
+      expect(result.limited).toBe(true) // places further out are missing
       expect(new Set(result.elements.map((e) => e.id)).size).toBe(999)
     })
   })

@@ -84,7 +84,7 @@ export default function SavedScreen({ cafes, onAdd, onRemove }) {
         <button
           type="submit"
           disabled={!name.trim()}
-          className="rounded-full bg-candy-pink py-3 font-black text-white shadow-lg shadow-candy-pink/30 transition active:scale-95 disabled:opacity-40 disabled:shadow-none"
+          className="sticker-button rounded-full bg-candy-pink py-3 font-black text-white hover:bg-candy-pink-deep disabled:opacity-40"
         >
           Save cafe
         </button>

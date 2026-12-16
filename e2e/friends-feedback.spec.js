@@ -98,14 +98,25 @@ test('reopening previous results keeps your picks and carries on at the same car
   await expect(page.getByText('1 / 2')).toBeVisible()
   await expect(page.getByRole('button', { name: 'See my picks (0)' })).toBeVisible()
 
-  // After closing the app, the swipes are forgotten (only picks are kept), so it starts at card 1.
+  // After a reload it still carries on at card 2, and ↩️ still works.
   await page.getByRole('button', { name: 'Like', exact: true }).click()
   await expect(page.getByRole('button', { name: 'See my picks (1)' })).toBeVisible()
   await page.reload()
   await page.getByRole('button', { name: /^Reopen previous results/ }).click()
-  await expect(page.getByText('1 / 2')).toBeVisible()
+  await expect(page.getByText('2 / 2')).toBeVisible()
   await expect(page.getByRole('button', { name: 'See my picks (1)' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Undo last swipe' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Undo last swipe' }).click()
+  await expect(page.getByText('1 / 2')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'See my picks (0)' })).toBeVisible()
+
+  // A new search starts again at card 1, also after a reload.
+  await page.getByRole('button', { name: 'Like', exact: true }).click()
+  await page.getByRole('button', { name: '← Filters' }).click()
+  await page.getByRole('button', { name: 'Start swiping 💘' }).click()
+  await expect(page.getByText('1 / 2')).toBeVisible()
+  await page.reload()
+  await page.getByRole('button', { name: /^Reopen previous results/ }).click()
+  await expect(page.getByText('1 / 2')).toBeVisible()
 })
 
 test('GPS: searches around the exact phone position and says how exact it is', async ({ page, context }) => {
@@ -175,4 +186,19 @@ test('swiping is steady: the buttons stay put and the card behind grows into pla
     expect(await likeY()).toBe(first)
     expect(await gapUnderCard()).toBeLessThan(40)
   }
+})
+
+test('busy area: says how far the places really reach, also after a reload', async ({ page }) => {
+  await mockMap(page)
+  // The map stopped at its most places before the edge of the chosen distance.
+  await page.route('**/api/places?**', route => route.fulfill({ json: { elements, limited: true } }))
+  await page.goto('/')
+  await selectLocation(page)
+  await page.getByRole('button', { name: 'Start swiping 💘' }).click()
+  await expect(page.getByText(/2 mapped places within about 0\.1 km of .*not the full 1 km/)).toBeVisible()
+
+  await page.getByRole('button', { name: '← Filters' }).click()
+  await page.reload()
+  await page.getByRole('button', { name: /^Reopen previous results/ }).click()
+  await expect(page.getByText(/2 mapped places within about 0\.1 km of .*not the full 1 km/)).toBeVisible()
 })

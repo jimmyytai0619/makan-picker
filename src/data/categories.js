@@ -3,17 +3,17 @@
 // (The `from-…` / `to-…` names are Tailwind colours defined in index.css.)
 
 export const CATEGORY_STYLE = {
-  cafe: { emoji: '☕', label: 'Cafe', bg: 'from-candy-peach to-candy-butter' },
-  coffee_shop: { emoji: '☕', label: 'Coffee shop', bg: 'from-candy-peach to-candy-butter' },
-  restaurant: { emoji: '🍛', label: 'Restaurant', bg: 'from-candy-pink-soft to-candy-peach' },
-  fast_food: { emoji: '🍔', label: 'Fast food', bg: 'from-candy-butter to-candy-peach' },
-  food_court: { emoji: '🍜', label: 'Food court', bg: 'from-candy-mint to-candy-sky' },
-  ice_cream: { emoji: '🍦', label: 'Ice cream', bg: 'from-candy-sky to-candy-lilac' },
-  bakery: { emoji: '🥐', label: 'Bakery', bg: 'from-candy-butter to-candy-pink-soft' },
-  pastry: { emoji: '🍰', label: 'Cakes & pastry', bg: 'from-candy-pink-soft to-candy-lilac' },
-  beverages: { emoji: '🧋', label: 'Drinks', bg: 'from-candy-lilac to-candy-sky' },
-  confectionery: { emoji: '🍬', label: 'Sweets', bg: 'from-candy-pink-soft to-candy-lilac' },
-  saved: { emoji: '💖', label: 'Saved cafe', bg: 'from-candy-pink-soft to-candy-lilac' },
+  cafe: { emoji: '☕', label: 'Cafe', bg: 'bg-candy-peach' },
+  coffee_shop: { emoji: '☕', label: 'Coffee shop', bg: 'bg-candy-peach' },
+  restaurant: { emoji: '🍛', label: 'Restaurant', bg: 'bg-candy-pink-soft' },
+  fast_food: { emoji: '🍔', label: 'Fast food', bg: 'bg-candy-butter' },
+  food_court: { emoji: '🍜', label: 'Food court', bg: 'bg-candy-mint' },
+  ice_cream: { emoji: '🍦', label: 'Ice cream', bg: 'bg-candy-sky' },
+  bakery: { emoji: '🥐', label: 'Bakery', bg: 'bg-candy-butter' },
+  pastry: { emoji: '🍰', label: 'Cakes & pastry', bg: 'bg-candy-pink-soft' },
+  beverages: { emoji: '🧋', label: 'Drinks', bg: 'bg-candy-lilac' },
+  confectionery: { emoji: '🍬', label: 'Sweets', bg: 'bg-candy-pink-soft' },
+  saved: { emoji: '💖', label: 'Saved cafe', bg: 'bg-candy-pink-soft' },
 }
 
 /** The style for a category, or the restaurant style if it's unknown. */

@@ -26,10 +26,21 @@ export function cleanFilters(value) {
 export function rememberWinner(history, place, now = Date.now()) {
   return [{ ...place, wonAt: now }, ...history.filter(p => p.id !== place.id)].slice(0, 20)
 }
+// Kept small: the phone only keeps the first ones of a big search.
+const MAX_KEPT_PLACES = 300
+
 export function loadPreviousSearch() {
   const value = readStored('previous-search', null)
   if (!value || !Number.isFinite(value.updatedAt) || value.filters?.source !== 'nearby') return null
   const filters = cleanFilters(value.filters)
-  const places = validPlaces(value.places).slice(0, 300)
-  return filters.location && places.length > 0 ? { filters, places, updatedAt: value.updatedAt } : null
+  const all = validPlaces(value.places)
+  const places = all.slice(0, MAX_KEPT_PLACES)
+  // How far the places reach, when that's short of the chosen distance: the
+  // map stopped early (busy area), or only the first places were kept here.
+  let reachKm = Number.isFinite(value.reachKm) ? value.reachKm : null
+  if (all.length > places.length) {
+    const farthest = Math.round(Math.max(...places.map((place) => place.distanceInKm ?? 0)) * 10) / 10
+    if (farthest < filters.maxDistanceKm) reachKm = Math.min(reachKm ?? Infinity, farthest)
+  }
+  return filters.location && places.length > 0 ? { filters, places, updatedAt: value.updatedAt, reachKm } : null
 }

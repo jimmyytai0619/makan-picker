@@ -51,6 +51,7 @@ export default function SwipeScreen({
   restaurants,
   locationLabel,
   radiusKm,
+  reachKm = null,
   isNearby,
   isFavourite,
   onFavourite,
@@ -157,7 +158,7 @@ export default function SwipeScreen({
           🥺
         </p>
         <p className="text-lg font-extrabold text-plum">No places match your filters</p>
-        <button onClick={onBack} className="rounded-full bg-candy-pink px-6 py-3 font-black text-white shadow-lg shadow-candy-pink/30">
+        <button onClick={onBack} className="sticker-button rounded-full bg-candy-pink px-6 py-3 font-black text-white hover:bg-candy-pink-deep">
           Change filters
         </button>
       </div>
@@ -176,7 +177,7 @@ export default function SwipeScreen({
           You liked <strong className="text-candy-pink">{likedCount}</strong> of {restaurants.length} places.
         </p>
         {likedCount >= 2 && (
-          <button onClick={onSpinPicks} className="rounded-full bg-candy-pink px-6 py-3 font-black text-white shadow-lg shadow-candy-pink/30">
+          <button onClick={onSpinPicks} className="sticker-button rounded-full bg-candy-pink px-6 py-3 font-black text-white hover:bg-candy-pink-deep">
             🎡 Spin to choose
           </button>
         )}
@@ -185,7 +186,7 @@ export default function SwipeScreen({
             📋 See my list
           </button>
         ) : (
-          <button onClick={onBack} className="rounded-full bg-candy-pink px-6 py-3 font-black text-white shadow-lg shadow-candy-pink/30">
+          <button onClick={onBack} className="sticker-button rounded-full bg-candy-pink px-6 py-3 font-black text-white hover:bg-candy-pink-deep">
             Try new filters
           </button>
         )}
@@ -219,7 +220,14 @@ export default function SwipeScreen({
         </button>
       </div>
 
-      {isNearby && <p className="text-xs font-semibold text-plum/70">{restaurants.length} mapped place{restaurants.length === 1 ? '' : 's'} within {radiusKm} km of {locationLabel}. {restaurants.length === 1 ? 'Only one matches; try clearing your craving or increasing the radius.' : ''}</p>}
+      {isNearby && (
+        <p className="text-xs font-semibold text-plum/70">
+          {restaurants.length} mapped place{restaurants.length === 1 ? '' : 's'} within {reachKm !== null ? `about ${reachKm}` : radiusKm} km of {locationLabel}.{' '}
+          {/* Busy area: the map stops at its most places, nearest first, before the chosen distance. */}
+          {reachKm !== null && `It's a busy area, so the map only goes this far, not the full ${radiusKm} km. `}
+          {restaurants.length === 1 ? 'Only one matches; try clearing your craving or increasing the radius.' : ''}
+        </p>
+      )}
       <div className="relative" style={{ minHeight: cardHeight ? stackHeightFor(cardHeight) : undefined, transition: 'min-height 250ms ease-out' }}>
         {/* The next card peeks out behind, like a real stack. key= gives each place a
             fresh element, so it always starts small, behind, and fades in. */}

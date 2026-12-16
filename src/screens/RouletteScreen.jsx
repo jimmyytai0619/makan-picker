@@ -107,7 +107,7 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
           🥺
         </p>
         <p className="text-lg font-extrabold text-plum">No places for the wheel</p>
-        <button onClick={onBack} className="rounded-full bg-candy-pink px-6 py-3 font-black text-white shadow-lg shadow-candy-pink/30">
+        <button onClick={onBack} className="sticker-button rounded-full bg-candy-pink px-6 py-3 font-black text-white hover:bg-candy-pink-deep">
           ← Back
         </button>
       </div>
@@ -134,7 +134,7 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
         <span className="text-sm font-bold text-plum/70">{subtitle}</span>
       </div>
 
-      <div className="rounded-[2rem] bg-white/80 p-5 shadow-xl shadow-candy-pink/15 ring-1 ring-candy-pink-soft">
+      <div className="rounded-[2rem] bg-white p-5 shadow-[0_6px_0_var(--color-plum)] ring-3 ring-plum">
         <div className="relative mx-auto aspect-square w-full max-w-sm">
           {/* ---- The wheel (this whole SVG spins) ---- */}
           <svg
@@ -239,17 +239,20 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
         <button
           onClick={spin}
           disabled={isSpinning}
-          className={`rounded-full py-4 text-lg font-black transition active:scale-95 disabled:opacity-50 ${hasLanded ? 'bg-white text-plum ring-1 ring-candy-pink-soft' : 'bg-candy-pink text-white shadow-lg shadow-candy-pink/30'}`}
+          className={`sticker-button rounded-full py-4 text-lg font-black disabled:opacity-50 ${hasLanded ? 'bg-white text-plum' : 'bg-candy-pink text-white hover:bg-candy-pink-deep'}`}
         >
           {isSpinning ? 'Spinning…' : winner ? 'Spin again 🎡' : 'Spin! 🎡'}
         </button>
         {hasLanded && (
-          <button
-            onClick={() => onPicked(winner)}
-            className="order-first animate-pop rounded-full bg-candy-pink px-6 py-4 text-lg leading-snug font-black text-white shadow-lg shadow-candy-pink/30 transition active:scale-95"
-          >
-            Go with {winner.name} →
-          </button>
+          // The pop is on a wrapper, so it can't fight the button's own press-down.
+          <div className="order-first animate-pop">
+            <button
+              onClick={() => onPicked(winner)}
+              className="sticker-button w-full rounded-full bg-candy-pink px-6 py-4 text-lg leading-snug font-black text-white hover:bg-candy-pink-deep"
+            >
+              Go with {winner.name} →
+            </button>
+          </div>
         )}
         {onShuffle && !isSpinning && (
           <button

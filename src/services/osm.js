@@ -25,7 +25,7 @@ const PLACES_API_URL = '/api/places' // same website, so no CORS problems
 
 // Bump this whenever api/places.js starts sending new data. It changes the URL,
 // so Vercel's CDN can't hand out an old cached answer that's missing it.
-const PLACES_API_VERSION = '8' // 8: search centres on a 0.003° grid, server margin 240 m (7: food-only backup)
+const PLACES_API_VERSION = '9' // 9: backup pages together, `limited` flag (8: 0.003° grid, 7: food-only backup)
 
 // Our server tries 2 Overpass servers (12 s each), so wait a little longer than that.
 const PLACES_TIMEOUT_MS = 30000
@@ -224,7 +224,8 @@ function toRestaurant(element, center, placeTypes) {
     lng,
     distanceInKm: distanceInKm(center, { lat, lng }),
     address: formatOsmAddress(tags), // only ~1 in 3 places have one
-    street: tags['addr:street'] ?? null, // only used to spot the same place mapped twice
+    street: tags['addr:street'] ?? null, // street and houseNumber: only used to spot the same place mapped twice
+    houseNumber: tags['addr:housenumber'] ?? null,
     website: tags.website ?? null,
     rating: null,
     priceLevel: null,
@@ -272,7 +273,9 @@ export function toSearchGrid(value) {
 
 /**
  * @param {{ center: import('../models').LatLng, radiusKm: number, placeTypes: string[] }} options
- * @returns {Promise<import('../models').Restaurant[]>} sorted nearest first
+ * @returns {Promise<import('../models').Restaurant[] & { reachKm?: number }>} sorted nearest first.
+ *   reachKm is set only in a busy area where the map stopped at its most places
+ *   before radiusKm: the places then only reach this far, so say so.
  */
 export async function searchNearbyPlaces({ center, radiusKm, placeTypes }) {
   const params = new URLSearchParams({
@@ -290,7 +293,7 @@ export async function searchNearbyPlaces({ center, radiusKm, placeTypes }) {
   const url = `${PLACES_API_URL}?${params}`
   const cached = cache.get(url)
   if (cached && Date.now() - cached.cachedAt < 5 * 60 * 1000) {
-    return mapPlaces(cached.elements, center, radiusKm, placeTypes)
+    return withReach(mapPlaces(cached.elements, center, radiusKm, placeTypes), cached.limited, radiusKm)
   }
 
   let response = await fetchPlaces(url)
@@ -311,8 +314,17 @@ export async function searchNearbyPlaces({ center, radiusKm, placeTypes }) {
   }
 
   if (!Array.isArray(data?.elements)) throw new Error('The map returned an invalid response. Please retry.')
-  cache.set(url, { elements: data.elements, cachedAt: Date.now() })
-  return mapPlaces(data.elements, center, radiusKm, placeTypes)
+  const limited = data.limited === true
+  cache.set(url, { elements: data.elements, limited, cachedAt: Date.now() })
+  return withReach(mapPlaces(data.elements, center, radiusKm, placeTypes), limited, radiusKm)
+}
+
+/** Adds reachKm (the farthest place, to 0.1 km) when the answer stopped short of radiusKm. */
+function withReach(places, limited, radiusKm) {
+  if (!limited || places.length === 0) return places
+  const reachKm = Math.round(places.at(-1).distanceInKm * 10) / 10
+  if (reachKm < radiusKm) places.reachKm = reachKm
+  return places
 }
 
 function mapPlaces(elements, center, radiusKm, placeTypes) {
@@ -320,7 +332,7 @@ function mapPlaces(elements, center, radiusKm, placeTypes) {
     .map(element => toRestaurant(element, center, placeTypes))
     .filter(place => place !== null && place.distanceInKm <= radiusKm)
   return dedupePlaces(places)
-    .map(({ street: _street, ...place }) => place) // street was only needed to spot duplicates
+    .map(({ street: _street, houseNumber: _houseNumber, ...place }) => place) // only needed to spot duplicates
     .sort((a, b) => a.distanceInKm - b.distanceInKm)
 }
 
@@ -332,6 +344,12 @@ function mapPlaces(elements, center, radiusKm, placeTypes) {
  * Street" and "Lebuh Carnarvon" count as the same). Two branches of a chain in
  * one mall are usually closer than 20 m only when they are the same shop, so
  * places without a street keep the strict 20 m.
+ *
+ * A venue on a corner gets a different street from each mapper ("Chulia Street
+ * Night Hawker Stalls" on Chulia Street and on Carnarvon Street, 40 m apart).
+ * So within 50 m on different streets they are one place too, unless the name
+ * is a chain (3 or more in this search, like Starbucks or Tealive) or the two
+ * records give different house numbers.
  *
  * @param {import('../models').Restaurant[]} places
  */
@@ -348,13 +366,19 @@ function sameStreet(a, b) {
 function dedupePlaces(places) {
   const normalizedName = (name) => name.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
   const details = (place) => [place.address, place.website, place.cuisine, place.openingHours].filter(Boolean).length
+  const nameCounts = new Map()
+  for (const place of places) nameCounts.set(normalizedName(place.name), (nameCounts.get(normalizedName(place.name)) ?? 0) + 1)
+  const onACorner = (a, b) =>
+    Boolean(a.street && b.street) &&
+    nameCounts.get(normalizedName(a.name)) === 2 &&
+    !(a.houseNumber && b.houseNumber && a.houseNumber !== b.houseNumber)
   const kept = []
 
   for (const place of places) {
     const duplicateIndex = kept.findIndex((other) => {
       if (normalizedName(other.name) !== normalizedName(place.name)) return false
       const km = distanceInKm(other, place)
-      return km <= 0.02 || (km <= 0.05 && sameStreet(other.street, place.street))
+      return km <= 0.02 || (km <= 0.05 && (sameStreet(other.street, place.street) || onACorner(other, place)))
     })
     if (duplicateIndex === -1) {
       kept.push(place)

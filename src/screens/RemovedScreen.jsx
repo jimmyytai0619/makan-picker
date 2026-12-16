@@ -35,7 +35,7 @@ export default function RemovedScreen({ removed, onRestore, onBack }) {
             const style = categoryStyle(entry.category)
             return (
               <li key={entry.id} className="flex items-center gap-3 rounded-3xl bg-white p-3 shadow-sm ring-1 ring-candy-pink-soft">
-                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-2xl opacity-60 ${style.bg}`}>
+                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl opacity-60 ${style.bg}`}>
                   {style.emoji}
                 </span>
                 <span className="min-w-0 flex-1">

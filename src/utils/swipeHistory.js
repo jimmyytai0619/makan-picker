@@ -40,3 +40,15 @@ export function resumeIndex(history, places) {
   }
   return 0
 }
+
+/**
+ * The swipes kept on the phone, checked (it may be old, edited or broken).
+ *
+ * @param {unknown} value  what was stored: { updatedAt, history }
+ * @returns {{ updatedAt: number, history: Array<{ id: string, liked: boolean, wasFavourite?: boolean }> } | null}
+ */
+export function cleanSwipes(value) {
+  if (!value || typeof value !== 'object' || typeof value.updatedAt !== 'number' || !Array.isArray(value.history)) return null
+  const history = value.history.filter((entry) => entry && typeof entry.id === 'string' && typeof entry.liked === 'boolean')
+  return { updatedAt: value.updatedAt, history }
+}
