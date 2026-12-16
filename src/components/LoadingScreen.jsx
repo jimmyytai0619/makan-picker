@@ -125,7 +125,7 @@ export default function LoadingScreen({ placeLabel, radiusKm, onCancel, onUsePre
       {/* Pretend progress bar with chopsticks riding on it */}
       <div className="relative h-4 w-full max-w-xs rounded-full bg-white ring-1 ring-candy-pink-soft" aria-hidden="true">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-candy-pink to-[#ff9ab9] transition-[width] duration-300"
+          className="h-full rounded-full bg-candy-pink transition-[width] duration-300"
           style={{ width: `${progress}%` }}
         />
         <span className="absolute -top-2 text-xl transition-[left] duration-300" style={{ left: `calc(${progress}% - 12px)` }}>

@@ -22,3 +22,21 @@ export function undoLastSwipe(history, places) {
   }
   return null
 }
+
+/**
+ * Where to carry on swiping when the same results are opened again: just after
+ * the last card you already swiped, so no swiped card comes round twice.
+ * Works by id, because the list may have changed a little in between
+ * (a place hidden, or now shown as closed).
+ *
+ * @param {Array<{ id: string }>} history                  every swipe so far
+ * @param {import('../models').Restaurant[]} places        the cards in the reopened stack
+ * @returns {number} the card position to show (places.length = all done)
+ */
+export function resumeIndex(history, places) {
+  const swiped = new Set(history.map((entry) => entry.id))
+  for (let i = places.length - 1; i >= 0; i--) {
+    if (swiped.has(places[i].id)) return i + 1
+  }
+  return 0
+}

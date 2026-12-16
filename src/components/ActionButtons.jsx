@@ -10,9 +10,12 @@
  *   disabled?: boolean,
  * }} props
  */
+// All three use the flat "sticker" look of the home page: solid colour, dark
+// outline and a hard shadow that presses in (see .sticker-button in index.css).
+// shrink-0 + smaller gaps under 360 px keep them round on the narrowest phones.
 export default function ActionButtons({ onSkip, onLike, onUndo, canUndo = false, disabled = false }) {
   return (
-    <div className="flex items-center justify-center gap-6">
+    <div className="flex items-center justify-center gap-3 min-[360px]:gap-6">
       {onUndo && (
         <button
           type="button"
@@ -20,7 +23,7 @@ export default function ActionButtons({ onSkip, onLike, onUndo, canUndo = false,
           title="Undo last swipe (Backspace)"
           onClick={onUndo}
           disabled={disabled || !canUndo}
-          className="flex h-12 w-12 items-center justify-center rounded-full bg-candy-butter text-xl shadow-md ring-1 ring-amber-100 transition hover:scale-105 active:scale-90 disabled:opacity-40"
+          className="sticker-button flex shrink-0 h-12 w-12 items-center justify-center rounded-full bg-candy-butter text-xl disabled:opacity-50"
         >
           ↩️
         </button>
@@ -30,7 +33,7 @@ export default function ActionButtons({ onSkip, onLike, onUndo, canUndo = false,
         aria-label="Skip"
         onClick={onSkip}
         disabled={disabled}
-        className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-3xl font-black text-slate-400 shadow-lg ring-1 ring-slate-100 transition hover:scale-105 active:scale-90 disabled:opacity-40"
+        className="sticker-button flex shrink-0 h-16 w-16 items-center justify-center rounded-full bg-white text-3xl font-black text-plum/60 disabled:opacity-50"
       >
         ✕
       </button>
@@ -39,12 +42,12 @@ export default function ActionButtons({ onSkip, onLike, onUndo, canUndo = false,
         aria-label="Like"
         onClick={onLike}
         disabled={disabled}
-        className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-candy-pink to-[#ffa3c0] text-4xl text-white shadow-xl shadow-candy-pink/40 transition hover:scale-105 active:scale-90 disabled:opacity-40"
+        className="sticker-button flex shrink-0 h-20 w-20 items-center justify-center rounded-full bg-candy-pink text-4xl text-white hover:bg-candy-pink-deep disabled:opacity-50"
       >
         ♥
       </button>
       {/* Empty space as wide as ↩️, so ✕ and ♥ stay in the middle of the screen */}
-      {onUndo && <span className="h-12 w-12" aria-hidden="true" />}
+      {onUndo && <span className="h-12 w-12 shrink-0" aria-hidden="true" />}
     </div>
   )
 }

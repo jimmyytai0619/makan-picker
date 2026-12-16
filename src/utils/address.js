@@ -72,7 +72,8 @@ const NOISE_PART = /^(malaysia|\d{5})$|\b(city|municipal|district) council\b|^ma
  * A short, readable name for a chosen search area. Nominatim's full name is
  * very long ("SS15, Persiaran Jengka, Pusat Bandar Subang Jaya, Subang Jaya
  * City Council, Petaling, Selangor, 47500, Malaysia"), so keep the first two
- * parts and the state: "SS15, Persiaran Jengka, Selangor".
+ * parts and the state: "SS15, Persiaran Jengka, Selangor". At most about 40
+ * letters (2 lines on a phone): longer ones keep just the area and the state.
  *
  * @param {string | null | undefined} label
  * @returns {string}
@@ -81,5 +82,23 @@ export function shortPlaceLabel(label) {
   if (!label) return ''
   const parts = [...new Set(label.split(',').map((part) => part.trim()).filter((part) => part && !NOISE_PART.test(part)))]
   if (parts.length === 0) return label.trim()
-  return parts.length <= 3 ? parts.join(', ') : [parts[0], parts[1], parts.at(-1)].join(', ')
+  const full = parts.length <= 3 ? parts.join(', ') : [parts[0], parts[1], parts.at(-1)].join(', ')
+  if (full.length <= MAX_LABEL) return full
+  // Too long: drop the middle part and keep the area and the state…
+  const state = parts.length > 1 ? parts.at(-1) : ''
+  const areaAndState = state ? `${parts[0]}, ${state}` : parts[0]
+  if (areaAndState.length <= MAX_LABEL) return areaAndState
+  // …and if the area's own name is still too long, cut it at a word.
+  const room = MAX_LABEL - (state ? state.length + 2 : 0) - 1
+  return `${cutAtWord(parts[0], Math.max(room, 12))}…${state ? `, ${state}` : ''}`
+}
+
+// About 2 lines on a phone. Longer names wrapped onto 3 or 4 lines.
+const MAX_LABEL = 40
+
+function cutAtWord(text, max) {
+  if (text.length <= max) return text
+  const cut = text.slice(0, max)
+  const lastSpace = cut.lastIndexOf(' ')
+  return (lastSpace > max / 2 ? cut.slice(0, lastSpace) : cut).trimEnd()
 }

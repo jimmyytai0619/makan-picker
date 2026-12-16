@@ -18,7 +18,7 @@ import { searchNearbyPlaces } from './services/osm'
 import { addOpenStatus } from './utils/openingHours'
 import { markSavedPlaces, matchesKeywords, savedCafeToRestaurant, shuffle, withoutRecent } from './utils/results'
 import { addLike } from './utils/likes'
-import { undoLastSwipe } from './utils/swipeHistory'
+import { resumeIndex, undoLastSwipe } from './utils/swipeHistory'
 import { WHEEL_MAX, pickForWheel } from './utils/roulette'
 
 // The screens, as constants so a typo is an error instead of a blank page.
@@ -170,8 +170,14 @@ export default function App() {
     setExcludedRecentIds(excludedIds)
     // Picks are kept: they came from these same results, and clearing them
     // here used to throw them away without asking.
-    setSwipeIndex(0)
-    setSwipeHistory([])
+    // Reopening the results you were just swiping carries on where you were
+    // (with undo); older results start again from the first card.
+    const sameResults = results.length > 0 && resultsUpdatedAt === previousSearch.updatedAt
+    const history = sameResults ? swipeHistory : []
+    if (!sameResults) {
+      setSwipeIndex(0)
+      setSwipeHistory([])
+    }
     setResultsUpdatedAt(previousSearch.updatedAt)
     setUsingPrevious(true)
     const requestId = searchIdRef.current
@@ -182,6 +188,11 @@ export default function App() {
     if (requestId !== searchIdRef.current) return
     const eligible = places.filter(p => !previousSearch.filters.hideClosed || p.openStatus !== 'closed')
     setResults(eligible)
+    if (sameResults) {
+      // The same filtering as visibleResults, on the list just loaded.
+      const stack = eligible.filter(p => !removedIds.has(p.id))
+      setSwipeIndex(resumeIndex(history, previousSearch.filters.avoidRecent ? withoutRecent(stack, new Set(excludedIds)) : stack))
+    }
     if (previousSearch.filters.playStyle === 'roulette') {
       openWheel('all', withoutRecent(eligible.filter(p => !removedIds.has(p.id)), new Set(excludedIds)))
     } else setScreen(SCREENS.SWIPE)

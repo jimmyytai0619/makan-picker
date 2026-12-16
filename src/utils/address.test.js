@@ -94,4 +94,24 @@ describe('shortPlaceLabel', () => {
   it('handles a missing label', () => {
     expect(shortPlaceLabel(null)).toBe('')
   })
+
+  it('drops the middle part when the name would be too long', () => {
+    expect(shortPlaceLabel('Bandar Baru Sri Petaling, Jalan Radin Bagus, Bukit Jalil, Kuala Lumpur, 57000, Malaysia'))
+      .toBe('Bandar Baru Sri Petaling, Kuala Lumpur')
+  })
+
+  it('cuts a very long area name at a word, keeping the state', () => {
+    const label = shortPlaceLabel('Pusat Perdagangan Seksyen Tiga Belas Shah Alam Yang Panjang, Jalan Kemajuan, Shah Alam, Selangor, 40100, Malaysia')
+    expect(label).toBe('Pusat Perdagangan Seksyen…, Selangor')
+    expect(label.length).toBeLessThanOrEqual(41)
+  })
+
+  it('never makes any name longer than about 40 letters', () => {
+    const names = [
+      'SS15, Persiaran Jengka, Pusat Bandar Subang Jaya, Subang Jaya City Council, Petaling, Selangor, 47500, Malaysia',
+      'Kampung Baru Sungai Buloh Dalam Yang Sangat Panjang Sekali Namanya, Malaysia',
+      'George Town, Timur Laut, Penang Island City Council, Penang, 10200, Malaysia',
+    ]
+    for (const name of names) expect(shortPlaceLabel(name).length).toBeLessThanOrEqual(41)
+  })
 })
