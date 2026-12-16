@@ -29,6 +29,19 @@ const BACK_DROP_PX = 20
 const BACK_SCALE = 0.95
 const BACK_OPACITY = 0.7
 const BACK_MS = 280 // same as the top card's fly-away
+/** How tall a card's own content is, ignoring any min-height it was given. */
+function naturalHeight(card) {
+  let height = 0
+  for (const part of card.children) height += part.offsetHeight
+  return height
+}
+
+/** Room for the top card plus the card behind peeking out under it
+ *  (it is shrunk around its middle, so its bottom edge moves up a little). */
+function stackHeightFor(cardHeight) {
+  return Math.ceil(cardHeight + BACK_DROP_PX - (cardHeight * (1 - BACK_SCALE)) / 2)
+}
+
 /** p = 0: waiting behind · p = 1: exactly where the top card is */
 function backTransform(p) {
   return `translateY(${BACK_DROP_PX * (1 - p)}px) scale(${BACK_SCALE + (1 - BACK_SCALE) * p})`
@@ -86,22 +99,22 @@ export default function SwipeScreen({
     back.style.opacity = String(BACK_OPACITY + (1 - BACK_OPACITY) * p)
   }
 
-  // The card area never gets shorter while you swipe, and grows smoothly when a
-  // taller card comes, so the buttons under it don't jump up and down.
-  // It also makes room for the card behind, which is drawn on top of the page.
+  // Every card in the stack is as tall as the tallest card seen so far, like a
+  // real deck of cards. So the buttons under it never jump up and down, and
+  // there is no empty gap under a short card: the extra room is inside the card.
+  // It only ever grows (smoothly), e.g. when a long address finishes loading.
   const currentRef = useRef(null)
-  const [stackHeight, setStackHeight] = useState(0)
+  const [cardHeight, setCardHeight] = useState(0)
   useEffect(() => {
+    const cards = [currentRef.current, backRef.current].map((holder) => holder?.querySelector('article')).filter(Boolean)
     function measure() {
-      const front = currentRef.current?.offsetHeight ?? 0
-      const back = backRef.current?.offsetHeight ?? 0
-      const needed = Math.max(front, back ? back + BACK_DROP_PX : 0)
-      setStackHeight((height) => (needed > height ? needed : height))
+      const needed = Math.max(0, ...cards.map(naturalHeight))
+      setCardHeight((height) => (needed > height ? needed : height))
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return undefined
-    const observer = new ResizeObserver(measure) // e.g. when the address finishes loading
-    for (const element of [currentRef.current, backRef.current]) if (element) observer.observe(element)
+    const observer = new ResizeObserver(measure)
+    for (const card of cards) for (const part of card.children) observer.observe(part)
     return () => observer.disconnect()
   }, [current?.id, next?.id])
 
@@ -207,20 +220,20 @@ export default function SwipeScreen({
       </div>
 
       {isNearby && <p className="text-xs font-semibold text-plum/70">{restaurants.length} mapped place{restaurants.length === 1 ? '' : 's'} within {radiusKm} km of {locationLabel}. {restaurants.length === 1 ? 'Only one matches; try clearing your craving or increasing the radius.' : ''}</p>}
-      <div className="relative" style={{ minHeight: stackHeight || undefined, transition: 'min-height 250ms ease-out' }}>
+      <div className="relative" style={{ minHeight: cardHeight ? stackHeightFor(cardHeight) : undefined, transition: 'min-height 250ms ease-out' }}>
         {/* The next card peeks out behind, like a real stack. key= gives each place a
             fresh element, so it always starts small, behind, and fades in. */}
         {next && (
           <div key={next.id} className="pointer-events-none absolute inset-x-0 top-0 animate-fade-in" aria-hidden="true">
             <div ref={backRef} style={{ transform: backTransform(0), opacity: BACK_OPACITY }}>
-              <RestaurantCard restaurant={next} />
+              <RestaurantCard restaurant={next} minHeight={cardHeight || undefined} />
             </div>
           </div>
         )}
         {/* key= gives every place a brand-new draggable card (and replays the pop after an undo) */}
         <div key={current.id} ref={currentRef} className={cameBack ? 'animate-pop' : undefined}>
           <SwipeableCard onSwipe={handleSwiped} exit={exit} onProgress={handleProgress}>
-            <RestaurantCard restaurant={current} />
+            <RestaurantCard restaurant={current} minHeight={cardHeight || undefined} />
           </SwipeableCard>
         </div>
       </div>

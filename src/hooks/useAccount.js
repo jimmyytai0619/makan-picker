@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '../services/supabase'
+import { loadSupabase, supabaseConfigured } from '../services/supabase'
 import { createUserLists, emptyLists } from '../services/userLists'
 
 /**
@@ -8,27 +8,48 @@ import { createUserLists, emptyLists } from '../services/userLists'
  * saving anything. Nothing personal is kept on the phone.
  */
 export function useAccount() {
+  // The Supabase client, once its code has downloaded (null until then).
+  const [supabase, setSupabase] = useState(null)
   const [user, setUser] = useState(null)
-  const [checking, setChecking] = useState(Boolean(supabase)) // looking for an earlier sign-in
+  const [checking, setChecking] = useState(supabaseConfigured) // looking for an earlier sign-in
   const [lists, setLists] = useState(emptyLists)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
+  // Effects run after the first screen is drawn, so the download starts then
+  // and never delays the app appearing.
+  useEffect(() => {
+    if (!supabaseConfigured) return undefined
+    let cancelled = false
+    loadSupabase()
+      .then((client) => { if (!cancelled) setSupabase(client) })
+      .catch(() => {
+        // No internet for that moment: show the app signed out; Sign in then explains.
+        if (!cancelled) setChecking(false)
+      })
+    return () => { cancelled = true }
+  }, [])
+
   // Sign-in state: on start-up, and whenever someone signs in or out.
   useEffect(() => {
     if (!supabase) return undefined
+    let cancelled = false
     supabase.auth.getSession().then(({ data }) => {
+      if (cancelled) return
       setUser(data.session?.user ?? null)
       setChecking(false)
     })
     const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null))
-    return () => data.subscription.unsubscribe()
-  }, [])
+    return () => {
+      cancelled = true
+      data.subscription.unsubscribe()
+    }
+  }, [supabase])
 
   const userId = user?.id ?? null
   const store = useMemo(
-    () => (userId ? createUserLists(supabase, { onChange: setLists, onError: setError }) : null),
-    [userId],
+    () => (userId && supabase ? createUserLists(supabase, { onChange: setLists, onError: setError }) : null),
+    [userId, supabase],
   )
 
   // Signed in: move any old phone-only lists into the account, then load everything.
@@ -52,22 +73,31 @@ export function useAccount() {
     }
   }, [store])
 
-  function signIn() {
+  async function signIn() {
     setError(null)
+    let client
+    try {
+      client = await loadSupabase() // usually already downloaded by now
+    } catch {
+      // Browsers remember a failed download until the page is reloaded, so say so.
+      setError("Couldn't load Google sign-in. Check your internet, then refresh the page.")
+      return
+    }
+    setSupabase(client)
     // Goes to Google, then back to this same page.
-    return supabase.auth
-      .signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + window.location.pathname } })
-      .then(({ error: err }) => { if (err) setError(`Couldn't start Google sign-in. (${err.message})`) })
+    const { error: err } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + window.location.pathname } })
+    if (err) setError(`Couldn't start Google sign-in. (${err.message})`)
   }
 
-  function signOut() {
-    return supabase.auth.signOut()
+  async function signOut() {
+    const client = await loadSupabase()
+    return client?.auth.signOut()
   }
 
   const name = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || null
 
   return {
-    available: Boolean(supabase), // false when the Supabase settings are missing
+    available: supabaseConfigured, // false when the Supabase settings are missing
     checking,
     signedIn: Boolean(user),
     name,
