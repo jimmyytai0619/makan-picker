@@ -7,8 +7,7 @@ import {
   pocketAtRotation,
   pocketColor,
   targetRotation,
-  truncateLabel,
-  wheelLabel,
+  wheelLabels,
 } from './roulette'
 
 describe('targetRotation', () => {
@@ -73,16 +72,6 @@ describe('pickForWheel', () => {
   })
 })
 
-describe('truncateLabel', () => {
-  it('keeps short names', () => {
-    expect(truncateLabel('Mixue', 10)).toBe('Mixue')
-  })
-
-  it('shortens long names with …', () => {
-    expect(truncateLabel('Brew & Boulder Cafe', 10)).toBe('Brew & Bo…')
-  })
-})
-
 describe('isLabelUpsideDown', () => {
   it('flips names on the left half of a still wheel only', () => {
     // 4 pockets: centres at 45° (top right), 135°, 225°, 315° (top left)
@@ -96,29 +85,58 @@ describe('isLabelUpsideDown', () => {
   })
 })
 
-describe('wheelLabel', () => {
+describe('wheelLabels', () => {
+  const edges = { inner: 26, outer: 80 }
+  /** A wheel with these names, filled up to `count` pockets with short ones. */
+  const wheel = (names, count) => wheelLabels([...names, ...Array(count - names.length).fill('Mixue')], edges)
+
   it('leaves out a common first word so similar places look different', () => {
-    const siti = wheelLabel('Restoran Mak Cik Siti', 7.5, 54).text
-    const senah = wheelLabel('Restoran Mak Cik Senah', 7.5, 54).text
-    expect(siti).toBe('Mak Cik Siti')
-    expect(senah).toBe('Mak Cik Senah')
-  })
-
-  it('shrinks the text a little before cutting it', () => {
-    const label = wheelLabel('Mak Cik Senah', 7.5, 54)
-    expect(label.fontSize).toBeLessThan(7.5)
-    expect(label.text).toBe('Mak Cik Senah')
-  })
-
-  it('keeps short names at the normal size', () => {
-    expect(wheelLabel('Mixue', 7.5, 54)).toEqual({ text: 'Mixue', fontSize: 7.5 })
+    const { labels } = wheel(['Restoran Mak Cik Siti', 'Restoran Mak Cik Senah'], 12)
+    expect(labels[0].join(' ')).toBe('Mak Cik Siti')
+    expect(labels[1].join(' ')).toBe('Mak Cik Senah')
   })
 
   it('keeps the whole name when the rest would be too short', () => {
-    expect(wheelLabel('Kedai A', 7.5, 54).text).toBe('Kedai A')
+    expect(wheel(['Kedai A'], 12).labels[0].join(' ')).toBe('Kedai A')
   })
 
-  it('still cuts very long names with …', () => {
-    expect(wheelLabel('Char Kway Teow Lorong Tiga Penang Asli', 7.5, 54).text).toMatch(/…$/)
+  it('shows long names whole on a small wheel, on more lines', () => {
+    const { labels } = wheel(['Roti Canai Bulan Mengambang Dua Puluh Empat Jam', 'Kafe Kucing Gemuk'], 4)
+    expect(labels[0].length).toBeGreaterThan(1)
+    expect(labels[0].join(' ')).toBe('Roti Canai Bulan Mengambang Dua Puluh Empat Jam')
+    expect(labels[1].join(' ')).toBe('Kafe Kucing Gemuk')
+  })
+
+  it('shows names whole on a full wheel that used to be cut', () => {
+    const names = ['Teh Tarik Terbang', 'Dim Sum Dragon Baby', 'Laksa Lorong Lima', 'Burger Bakar Kampung']
+    expect(wheel(names, 12).labels.slice(0, 4).map((lines) => lines.join(' '))).toEqual(names)
+  })
+
+  it('keeps short names on one line, in big text', () => {
+    expect(wheel([], 12)).toMatchObject({ fontSize: 7.5, labels: Array(12).fill(['Mixue']) })
+    expect(wheel([], 3).fontSize).toBe(9)
+  })
+
+  it('still cuts very long names with …, and never goes below the smallest size', () => {
+    const { fontSize, labels } = wheel(['Char Kway Teow Lorong Tiga Penang Asli Sedap Gila Original Sejak 1965'], 12)
+    expect(labels[0].at(-1)).toMatch(/…$/)
+    expect(labels[0].join(' ').startsWith('Char Kway Teow')).toBe(true)
+    expect(fontSize).toBe(6)
+  })
+
+  it('breaks Chinese names, which have no spaces', () => {
+    const { labels } = wheel(['新峰肉骨茶海鲜饭店有限公司'], 12)
+    expect(labels[0].length).toBeGreaterThan(1)
+    expect(labels[0].join('')).toBe('新峰肉骨茶海鲜饭店有限公司')
+  })
+
+  it('gives every name at least one line with text (wheel sizes 1–12, odd names)', () => {
+    const odd = ['Supercalifragilisticexpialidocious', 'A', '茶', 'W'.repeat(60), '  Kopi  ', 'Kedai ']
+    for (let count = 1; count <= WHEEL_MAX; count++) {
+      const names = Array.from({ length: count }, (_, i) => odd[i % odd.length])
+      const { labels } = wheelLabels(names, edges)
+      expect(labels).toHaveLength(count)
+      for (const lines of labels) for (const line of lines) expect(line.trim(), `size ${count}`).not.toBe('')
+    }
   })
 })

@@ -3,6 +3,7 @@ import RestaurantCard from '../components/RestaurantCard'
 import SwipeableCard from '../components/SwipeableCard'
 import ActionButtons from '../components/ActionButtons'
 import Confetti from '../components/Confetti'
+import EmptyResults from '../components/EmptyResults'
 
 /**
  * Tinder-style: swipe right (or ♥) for yum, left (or ✕) for nope.
@@ -66,6 +67,8 @@ export default function SwipeScreen({
   onShowPicks,
   onSpinPicks,
   onBack,
+  emptyReason,
+  craving,
 }) {
   // The card position (currentIndex) lives in App, not here, so it survives
   // leaving this screen (e.g. peeking at your picks and coming back).
@@ -150,20 +153,8 @@ export default function SwipeScreen({
     // onUndo is in the list so the key always calls the LATEST version (with the latest swipes).
   }, [isDone, exit, canUndo, onUndo])
 
-  // --- Case 1: filters matched nothing ---
-  if (restaurants.length === 0) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-        <p className="text-7xl" aria-hidden="true">
-          🥺
-        </p>
-        <p className="text-lg font-extrabold text-plum">No places match your filters</p>
-        <button onClick={onBack} className="sticker-button rounded-full bg-candy-pink px-6 py-3 font-black text-white hover:bg-candy-pink-deep">
-          Change filters
-        </button>
-      </div>
-    )
-  }
+  // --- Case 1: nothing to show ---
+  if (restaurants.length === 0) return <EmptyResults reason={emptyReason} craving={craving} onBack={onBack} />
 
   // --- Case 2: you've seen every card ---
   if (isDone) {
@@ -250,7 +241,7 @@ export default function SwipeScreen({
 
       {onFavourite && (
         <div className="flex gap-2">
-          <button onClick={onFavourite} disabled={exit !== null} aria-pressed={isFavourite} className="flex-1 rounded-full bg-white py-2 text-sm font-bold text-candy-pink">{isFavourite ? '★ Saved in Library' : '☆ Save favourite in Library'}</button>
+          <button onClick={onFavourite} disabled={exit !== null} aria-pressed={isFavourite} className="flex-1 rounded-full bg-white py-2 text-sm font-bold text-candy-pink">{isFavourite ? '★ Saved' : '☆ Save favourite'}</button>
           {onShowLibrary && (
             <button onClick={onShowLibrary} className="rounded-full bg-candy-pink-soft px-4 py-2 text-sm font-bold text-candy-pink">
               ⭐ Library{favouritesCount ? ` (${favouritesCount})` : ''}

@@ -37,7 +37,7 @@ test('start swipe, enforce 1 km, keep picks after reload, and ask to sign in bef
   // Signed out: liking keeps it as a pick, but nothing is saved to favourites,
   // and asking to save shows the sign-in box instead.
   await expect(page.getByRole('button', { name: '⭐ Library', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '☆ Save favourite in Library' }).click()
+  await page.getByRole('button', { name: '☆ Save favourite' }).click()
   await expect(page.getByRole('dialog', { name: 'Sign in to save' })).toBeVisible()
   await page.getByRole('button', { name: 'Not now' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -201,4 +201,32 @@ test('busy area: says how far the places really reach, also after a reload', asy
   await page.reload()
   await page.getByRole('button', { name: /^Reopen previous results/ }).click()
   await expect(page.getByText(/2 mapped places within about 0\.1 km of .*not the full 1 km/)).toBeVisible()
+})
+
+test('nothing to show: says why, on the swipe screen and the wheel', async ({ page }) => {
+  await mockMap(page)
+  await page.goto('/')
+  await selectLocation(page)
+  await page.getByPlaceholder('e.g. mamak, nasi lemak, bubble tea').fill('laksa')
+  await page.getByRole('button', { name: 'Start swiping 💘' }).click()
+  await expect(page.getByText('Nothing found for "laksa"')).toBeVisible()
+  await page.getByRole('button', { name: 'Change filters' }).click()
+
+  // No craving: the area itself is empty, so don't blame the filters.
+  await page.reload()
+  await page.route('**/api/places?**', route => route.fulfill({ json: { elements: [] } }))
+  await page.getByPlaceholder('e.g. mamak, nasi lemak, bubble tea').fill('')
+  await page.getByRole('button', { name: 'Start swiping 💘' }).click()
+  await expect(page.getByText('No food places found here')).toBeVisible()
+  await page.getByRole('button', { name: 'Change filters' }).click()
+  await page.getByRole('button', { name: /Roulette/ }).click()
+  await page.getByRole('button', { name: 'Spin the wheel 🎡' }).click()
+  await expect(page.getByText('No food places found here')).toBeVisible()
+
+  // Everything closed: say so, and how to see them anyway.
+  await page.reload()
+  await page.route('**/api/places?**', route => route.fulfill({ json: { elements: elements.map(e => ({ ...e, tags: { ...e.tags, opening_hours: 'off' } })) } }))
+  await page.getByRole('switch', { name: /Hide places scheduled closed/ }).check()
+  await page.getByRole('button', { name: 'Spin the wheel 🎡' }).click()
+  await expect(page.getByText('Everything here is closed right now')).toBeVisible()
 })

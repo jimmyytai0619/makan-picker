@@ -16,7 +16,7 @@ import { ALL_PLACE_TYPES } from './data/placeTypes'
 import { shortPlaceLabel } from './utils/address'
 import { searchNearbyPlaces } from './services/osm'
 import { addOpenStatus, preloadOpeningHours } from './utils/openingHours'
-import { markSavedPlaces, matchesKeywords, savedCafeToRestaurant, shuffle, withoutRecent } from './utils/results'
+import { emptyReason, markSavedPlaces, matchesKeywords, savedCafeToRestaurant, shuffle, withoutRecent } from './utils/results'
 import { addLike } from './utils/likes'
 import { cleanSwipes, resumeIndex, undoLastSwipe } from './utils/swipeHistory'
 import { WHEEL_MAX, pickForWheel } from './utils/roulette'
@@ -43,6 +43,8 @@ export default function App() {
   // Busy areas only: how far the places really reach when the map stopped
   // before the chosen distance (null = the whole distance is covered).
   const [resultsReachKm, setResultsReachKm] = useState(null)
+  // How many places the search found before closed ones were left out (see emptyReason).
+  const [foundCount, setFoundCount] = useState(0)
   const [usingPrevious, setUsingPrevious] = useState(false)
   useEffect(() => writeStored('filters', filters), [filters])
   // A new screen starts at the top, not wherever the last one was scrolled to.
@@ -104,6 +106,9 @@ export default function App() {
   const notRemoved = results.filter((place) => !removedIds.has(place.id))
   const visibleResults = filters.avoidRecent ? withoutRecent(notRemoved, recentIds) : notRemoved
 
+  // For the 🥺 page, when there is nothing to show.
+  const whyEmpty = { emptyReason: emptyReason(foundCount, results.length, filters.cuisineKeyword), craving: filters.cuisineKeyword.trim() }
+
   // --- Event handlers ---
 
   /**
@@ -153,6 +158,7 @@ export default function App() {
       if (searchId !== searchIdRef.current) return // cancelled while waiting
       const eligible = found.filter(p => !newFilters.hideClosed || p.openStatus !== 'closed')
       setResults(eligible)
+      setFoundCount(found.length)
       setResultsReachKm(reachKm)
       setUsingPrevious(false)
       const updatedAt = Date.now()
@@ -202,6 +208,7 @@ export default function App() {
     if (requestId !== searchIdRef.current) return
     const eligible = places.filter(p => !previousSearch.filters.hideClosed || p.openStatus !== 'closed')
     setResults(eligible)
+    setFoundCount(places.length)
     setResultsReachKm(previousSearch.reachKm ?? null)
     if (sameResults) {
       // The same filtering as visibleResults, on the list just loaded.
@@ -334,6 +341,7 @@ export default function App() {
         return (
           <SwipeScreen
             restaurants={visibleResults}
+            {...whyEmpty}
             locationLabel={shortPlaceLabel(filters.location?.label)}
             radiusKm={filters.maxDistanceKm}
             reachKm={resultsReachKm}
@@ -371,6 +379,7 @@ export default function App() {
         return (
           <RouletteScreen
             candidates={wheel.places}
+            {...whyEmpty}
             totalCount={wheelPool.length}
             onShuffle={wheelPool.length > WHEEL_MAX ? handleShuffleWheel : undefined}
             onLanded={recordWinner}

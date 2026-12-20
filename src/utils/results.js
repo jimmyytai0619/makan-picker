@@ -102,6 +102,19 @@ export function savedCafeToRestaurant(cafe) {
 }
 
 /**
+ * Why there is nothing to show, so the screen can say what to change.
+ *
+ * @param {number} foundCount     places the search found, before hiding closed ones
+ * @param {number} eligibleCount  places left after hiding closed ones
+ * @param {string} craving
+ * @returns {'area'|'craving'|'closed'|'hidden'}
+ */
+export function emptyReason(foundCount, eligibleCount, craving) {
+  if (foundCount === 0) return parseKeywords(craving).length > 0 ? 'craving' : 'area'
+  return eligibleCount === 0 ? 'closed' : 'hidden'
+}
+
+/**
  * Returns a NEW shuffled array (Fisher–Yates shuffle). Doesn't touch the input.
  */
 export function shuffle(items) {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { markSavedPlaces, matchesKeywords, shuffle, withoutRecent } from './results'
+import { emptyReason, markSavedPlaces, matchesKeywords, shuffle, withoutRecent } from './results'
 
 const place = (name, distanceInKm, cuisine = null) => ({
   name,
@@ -10,6 +10,16 @@ const place = (name, distanceInKm, cuisine = null) => ({
   savedFrom: null,
 })
 const saved = (id, name, link = null, platform = null) => ({ id, name, link, platform, addedAt: 0 })
+
+describe('emptyReason', () => {
+  it('says why there is nothing to show', () => {
+    expect(emptyReason(0, 0, '')).toBe('area')
+    expect(emptyReason(0, 0, ' , ')).toBe('area')
+    expect(emptyReason(0, 0, 'laksa')).toBe('craving')
+    expect(emptyReason(5, 0, 'laksa')).toBe('closed')
+    expect(emptyReason(5, 3, '')).toBe('hidden')
+  })
+})
 
 describe('markSavedPlaces', () => {
   it('marks only the NEAREST branch of a chain (bug: every Tealive was marked)', () => {
