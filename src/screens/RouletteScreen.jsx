@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Confetti from '../components/Confetti'
-import { isLabelUpsideDown, pocketAngle, pocketColor, SPIN_DURATION_MS, targetRotation, wheelLabel } from '../utils/roulette'
+import EmptyResults from '../components/EmptyResults'
+import { isLabelUpsideDown, pocketAngle, pocketColor, SPIN_DURATION_MS, targetRotation, wheelLabels } from '../utils/roulette'
 
 // The wheel is drawn in SVG, in a 200 × 200 box with (0, 0) in the middle.
 const RIM_RADIUS = 97 // pink outer ring
@@ -51,9 +52,11 @@ function prefersReducedMotion() {
  *   onShuffle?: () => void,            // draw a new set of places (only when there are more)
  *   onPicked: (r: import('../models').Restaurant) => void,
  *   onBack: () => void,
+ *   emptyReason?: string,              // why there is nothing to spin (see EmptyResults)
+ *   craving?: string,
  * }} props
  */
-export default function RouletteScreen({ candidates, totalCount, onShuffle, onPicked, onLanded, onBack }) {
+export default function RouletteScreen({ candidates, totalCount, onShuffle, onPicked, onLanded, onBack, emptyReason, craving }) {
   const [rotation, setRotation] = useState(0) // wheel angle in degrees (keeps growing)
   const [isSpinning, setIsSpinning] = useState(false)
   const [winnerIndex, setWinnerIndex] = useState(null)
@@ -69,10 +72,12 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
   const hasLanded = winner != null && !isSpinning
   const duration = prefersReducedMotion() ? 1500 : SPIN_DURATION_MS
 
-  // Many pockets = thinner pockets = smaller text, and names must not reach the hub.
   const angle = count > 0 ? pocketAngle(count) : 360
-  const fontSize = Math.min(7.5, Math.max(4, ((2 * Math.PI * 55) / Math.max(count, 1)) * 0.5))
-  const labelSpace = POCKET_RADIUS - 6 - (HUB_RADIUS + 6)
+  // Names must not reach the hub or the rim. Worked out once per wheel, not on every render.
+  const { fontSize, lineHeight, labels } = useMemo(
+    () => wheelLabels(candidates.map((place) => place.name), { inner: HUB_RADIUS + 6, outer: POCKET_RADIUS - 6 }),
+    [candidates],
+  )
 
   function spin() {
     if (isSpinning || count === 0) return
@@ -102,15 +107,7 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
 
   if (count === 0) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-        <p className="text-7xl" aria-hidden="true">
-          🥺
-        </p>
-        <p className="text-lg font-extrabold text-plum">No places for the wheel</p>
-        <button onClick={onBack} className="sticker-button rounded-full bg-candy-pink px-6 py-3 font-black text-white hover:bg-candy-pink-deep">
-          ← Back
-        </button>
-      </div>
+      <EmptyResults reason={emptyReason} craving={craving} onBack={onBack} />
     )
   }
 
@@ -181,20 +178,23 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
                 names flip once while the wheel is still a blur, then land upright. */}
             {candidates.map((place, i) => {
               const flip = isLabelUpsideDown(i, count, rotation)
-              const label = wheelLabel(place.name, fontSize, labelSpace)
+              const lines = labels[i]
+              const x = flip ? -(POCKET_RADIUS - 6) : POCKET_RADIUS - 6
               return (
               <g key={`label-${place.id}`} transform={`rotate(${(i + 0.5) * angle})`}>
                 <text
-                  x={flip ? -(POCKET_RADIUS - 6) : POCKET_RADIUS - 6}
-                  y={0}
                   transform={flip ? 'rotate(90)' : 'rotate(-90)'}
                   textAnchor={flip ? 'start' : 'end'}
                   dominantBaseline="central"
                   fill={LABEL_COLOR}
-                  fontSize={label.fontSize}
+                  fontSize={fontSize}
                   fontWeight="800"
                 >
-                  {label.text}
+                  {lines.map((line, n) => (
+                    <tspan key={n} x={x} y={(n - (lines.length - 1) / 2) * lineHeight}>
+                      {line}
+                    </tspan>
+                  ))}
                 </text>
               </g>
               )

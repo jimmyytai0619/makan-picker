@@ -88,30 +88,115 @@ export function pickForWheel(places, max = WHEEL_MAX, random = Math.random) {
   return copy.slice(0, max)
 }
 
-/** "Brew & Boulder Café (near Batuu)" -> "Brew & Boulder…" so it fits in a pocket. */
-export function truncateLabel(text, maxChars) {
-  return text.length <= maxChars ? text : `${text.slice(0, maxChars - 1).trimEnd()}…`
-}
-
 // Words many stall and shop names start with. On a thin wheel slice they use
 // up the space, so "Restoran Mak Cik Siti" and "Restoran Mak Cik Senah" both
 // became "Restoran M…". The full name is still shown when the wheel stops.
 const COMMON_FIRST_WORDS = /^(restoran|restaurant|kedai makan|kedai|warung|gerai)\s+/i
-const LETTER_WIDTH = 0.65 // a bold letter is about 0.65 × the font size wide
+
+const CJK = /[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/ // Chinese, Japanese, Korean
+const LINE_HEIGHT = 1.12 // × the font size
+const MIN_FONT = 6 // smaller than this is too hard to read on a phone
+const MAX_LINES = 6
+
+/** Roughly how wide a bold text is, in font sizes. A little generous, so names stay inside. */
+function textWidth(text) {
+  let width = 0
+  for (const letter of text) width += CJK.test(letter) ? 1.05 : /[A-Z@&%]/.test(letter) ? 0.76 : /[mw]/.test(letter) ? 0.9 : 0.58
+  return width
+}
+
+/** "Mak Cik" -> ["Mak ", "Cik"]. Chinese has no spaces, so a line may break after any character. */
+function splitWords(name) {
+  const words = []
+  for (const part of name.split(/\s+/)) {
+    let word = ''
+    for (const letter of part) {
+      if (CJK.test(letter)) {
+        if (word) words.push(word)
+        words.push(letter)
+        word = ''
+      } else word += letter
+    }
+    if (word) words.push(word)
+    if (words.length > 0) words[words.length - 1] += ' '
+  }
+  return words
+}
+
+/** Cuts a line's end off until it fits together with "…". */
+function cutLine(line, maxWidth) {
+  const letters = [...line]
+  while (letters.length > 1 && textWidth(`${letters.join('').trimEnd()}…`) > maxWidth) letters.pop()
+  return `${letters.join('').trimEnd()}…`
+}
+
+/** Puts a name on at most `maxLines` lines, cut with "…" when it doesn't all fit. */
+function wrapName(name, maxWidth, maxLines) {
+  const words = splitWords(name)
+  const lines = []
+  let line = ''
+  for (let i = 0; i < words.length; i++) {
+    if (textWidth((line + words[i]).trimEnd()) <= maxWidth) {
+      line += words[i]
+      continue
+    }
+    const isLastLine = lines.length === maxLines - 1
+    const wordIsTooLong = textWidth(words[i].trimEnd()) > maxWidth
+    if (isLastLine || (wordIsTooLong && !line)) {
+      return { lines: [...lines, cutLine(line + words[i], maxWidth)], isCut: true }
+    }
+    lines.push(line.trimEnd())
+    line = ''
+    i-- // the same word again, on the next line
+  }
+  return { lines: [...lines, line.trimEnd()], isCut: false }
+}
 
 /**
- * The name to write on a wheel slice, and its font size: leaves out a common
- * first word, shrinks the text (to 70% at most) so more of the name fits,
- * and only then cuts it with "…".
- *
- * @param {string} name
- * @param {number} fontSize  the wheel's normal font size
- * @param {number} space     how long a name may be, in the same units
+ * How long a line may be when `lineCount` lines lie side by side in a pocket.
+ * A pocket gets thinner towards the middle, so more lines must stay nearer the rim.
  */
-export function wheelLabel(name, fontSize, space) {
-  const short = name.replace(COMMON_FIRST_WORDS, '')
-  const text = short.length >= 3 ? short : name
-  const fitSize = space / (text.length * LETTER_WIDTH)
-  const size = Math.min(fontSize, Math.max(fontSize * 0.7, fitSize))
-  return { text: truncateLabel(text, Math.floor(space / (size * LETTER_WIDTH))), fontSize: size }
+function lineSpace(lineCount, fontSize, count, { inner, outer }) {
+  const halfAngle = pocketAngle(count) / 2
+  const halfHeight = (lineCount * LINE_HEIGHT * fontSize) / 2 + 1
+  const thinnest = halfAngle >= 90 ? 0 : halfHeight / Math.tan((halfAngle * Math.PI) / 180)
+  return outer - Math.max(inner, thinnest)
+}
+
+/** The best way to write one name at this size: whole on the fewest lines, else as much as fits. */
+function fitName(name, fontSize, count, edges) {
+  let best = null
+  for (let lineCount = 1; lineCount <= MAX_LINES; lineCount++) {
+    const space = lineSpace(lineCount, fontSize, count, edges)
+    if (space < fontSize * 2) break
+    const wrapped = wrapName(name, space / fontSize, lineCount)
+    if (!wrapped.isCut) return wrapped
+    if (!best || wrapped.lines.join('').length > best.lines.join('').length) best = wrapped
+  }
+  return best ?? { lines: [cutLine(name, 2)], isCut: true }
+}
+
+/**
+ * The names to write on the wheel. Long names go on more lines, and every name
+ * has the SAME size: the biggest one where all names fit. Only when a name is
+ * still too long at the smallest readable size, it is cut with "…".
+ *
+ * @param {string[]} names
+ * @param {{ inner: number, outer: number }} edges  how far from the middle a name may start and end
+ * @returns {{ fontSize: number, lineHeight: number, labels: string[][] }}
+ */
+export function wheelLabels(names, edges) {
+  const count = names.length
+  const shortNames = names.map((name) => {
+    const short = name.trim().replace(COMMON_FIRST_WORDS, '')
+    return short.length >= 3 ? short : name.trim()
+  })
+  const maxFont = count <= 6 ? 9 : 7.5
+  let fontSize = maxFont
+  let fitted = shortNames.map((name) => fitName(name, fontSize, count, edges))
+  while (fontSize > MIN_FONT && fitted.some((label) => label.isCut)) {
+    fontSize -= 0.25
+    fitted = shortNames.map((name) => fitName(name, fontSize, count, edges))
+  }
+  return { fontSize, lineHeight: fontSize * LINE_HEIGHT, labels: fitted.map((label) => label.lines) }
 }
