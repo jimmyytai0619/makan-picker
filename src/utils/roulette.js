@@ -108,6 +108,18 @@ export function skipOnWheel(wheel, placeId) {
   }
 }
 
+/**
+ * Takes a closed or hidden place off for good. If that was the last one on the
+ * wheel, the ones set aside with "Not this one" come back: they are still open.
+ */
+export function takeOffWheel(wheel, placeId) {
+  const places = wheel.places.filter((place) => place.id !== placeId)
+  const skipped = wheel.skipped.filter(({ place }) => place.id !== placeId)
+  return places.length === 0 && skipped.length > 0
+    ? { ...wheel, places: skipped.map(({ place }) => place), skipped: [] }
+    : { ...wheel, places, skipped }
+}
+
 /** Puts the last skipped place back where it was. */
 export function undoSkip(wheel) {
   const last = wheel.skipped[wheel.skipped.length - 1]

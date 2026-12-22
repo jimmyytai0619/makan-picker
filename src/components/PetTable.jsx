@@ -23,14 +23,20 @@ const prefersStill = () => window.matchMedia?.('(prefers-reduced-motion: reduce)
  * The home screen's friends: a cat and a dog at the table. Tap them and they
  * lift the food cover together, to suggest something to eat.
  *
- * @param {{ onIdea?: (craving: string | null) => void }} props  null while they are lifting it
+ * @param {{
+ *   idea?: string | null,                         // the craving they found before (e.g. back from another tab)
+ *   onIdea?: (craving: string | null) => void,    // null while they are lifting the cover
+ * }} props
  */
-export default function PetTable({ onIdea }) {
-  const [state, setState] = useState({ phase: 'idle', idea: null, taps: 0 })
+export default function PetTable({ idea: foundBefore, onIdea }) {
+  const [state, setState] = useState(() => {
+    const before = IDEAS.find(({ craving }) => craving === foundBefore) ?? null
+    return { phase: before ? 'done' : 'idle', idea: before, taps: 0 }
+  })
   const { phase, idea, taps } = state
   const canvasRef = useRef(null)
   const timer = useRef(null)
-  const next = useRef(null) // the dish under the cover
+  const next = useRef(idea) // the dish under the cover
 
   useEffect(() => () => clearTimeout(timer.current), [])
 
@@ -45,7 +51,7 @@ export default function PetTable({ onIdea }) {
 
   // The lifting, one frame at a time. People who turn off motion only see before and after.
   useEffect(() => {
-    if (taps === 0) { paint(null); return undefined }
+    if (taps === 0) { paint(next.current ? SCENE_MS : null); return undefined }
     if (prefersStill()) {
       paint(null)
       const id = setTimeout(() => paint(SCENE_MS), REVEAL_MS)

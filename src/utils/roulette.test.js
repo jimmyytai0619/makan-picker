@@ -7,6 +7,7 @@ import {
   pocketAtRotation,
   pocketColor,
   skipOnWheel,
+  takeOffWheel,
   targetRotation,
   undoSkip,
   wheelLabels,
@@ -163,4 +164,14 @@ describe('"Not this one"', () => {
     expect(skipOnWheel(wheel, 'zzz')).toBe(wheel)
     expect(undoSkip(wheel)).toBe(wheel)
   })
+})
+
+it('a closed place leaves the wheel for good, and skipped ones return rather than leaving it empty', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map((id) => ({ id }))
+  const wheel = { source: 'all', places: [a, b, c], skipped: [] }
+  expect(takeOffWheel(wheel, 'b')).toEqual({ ...wheel, places: [a, c] })
+  const oneLeft = skipOnWheel(skipOnWheel(wheel, 'a'), 'b')
+  expect(takeOffWheel(oneLeft, 'c')).toEqual({ ...wheel, places: [a, b] })
+  expect(takeOffWheel({ ...wheel, places: [c], skipped: [{ place: a, index: 0 }] }, 'a').skipped).toEqual([]) // "Put it back" must not bring a closed one back
+  expect(takeOffWheel({ ...wheel, places: [c] }, 'c').places).toEqual([])
 })
