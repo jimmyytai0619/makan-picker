@@ -98,7 +98,7 @@ export default function LocationPicker({ value, onChange }) {
         <PinMap center={value} outline={movedFrom.mall?.outline} onMove={handleMove} />
         <div className="grid grid-cols-2 gap-3">
           <button type="button" onClick={handleCancelMove} className="soft-button min-h-11 rounded-full bg-white px-3 text-sm font-extrabold text-plum">Cancel</button>
-          <button type="button" onClick={handleDoneMoving} className="soft-button min-h-11 rounded-full bg-candy-mint px-3 text-sm font-extrabold text-plum">Use this spot</button>
+          <button type="button" onClick={handleDoneMoving} className="soft-button min-h-11 rounded-full bg-candy-orchid px-3 text-sm font-extrabold text-plum">Use this spot</button>
         </div>
       </div>
     )
@@ -123,7 +123,7 @@ export default function LocationPicker({ value, onChange }) {
         <PinMap center={value} accuracyM={isGps ? value.accuracyM : null} outline={value.mall?.outline} />
         <span className="block text-xs font-semibold text-plum/70">Distances are measured from this pin.</span>
         <div className="flex flex-wrap items-center gap-2.5">
-          <button type="button" onClick={() => setMovedFrom(value)} className="soft-button min-h-10 rounded-full bg-candy-mint px-3.5 text-xs font-extrabold text-plum">Move the pin</button>
+          <button type="button" onClick={() => setMovedFrom(value)} className="soft-button min-h-10 rounded-full bg-candy-orchid px-3.5 text-xs font-extrabold text-plum">Move the pin</button>
           <a href={googleMapsPlaceUrl(value)} target="_blank" rel="noreferrer" aria-label={`Check the pin for ${value.label}`} className="soft-button flex min-h-10 items-center rounded-full bg-white px-3.5 text-xs font-extrabold text-plum">Google Maps ↗</a>
           <button
             type="button"
@@ -169,7 +169,7 @@ export default function LocationPicker({ value, onChange }) {
         type="button"
         onClick={handleUseGps}
         disabled={isLoading}
-        className="soft-button self-start min-h-11 rounded-full bg-candy-mint px-4 py-2 text-sm font-extrabold text-plum disabled:opacity-40"
+        className="soft-button self-start min-h-11 rounded-full bg-candy-orchid px-4 py-2 text-sm font-extrabold text-plum disabled:opacity-40"
       >
         {isLocating ? 'Finding your exact spot…' : '📍 Use my current location'}
       </button>

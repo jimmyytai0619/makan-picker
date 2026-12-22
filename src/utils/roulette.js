@@ -51,14 +51,14 @@ export function pocketAtRotation(rotation, count) {
 }
 
 /** The pastel pocket colours, in order around the wheel. */
-export const POCKET_COLORS = ['pink', 'mint', 'lilac', 'butter', 'peach', 'sky']
+export const POCKET_COLORS = ['pink', 'orchid', 'lilac', 'butter', 'peach', 'sky']
 
 /**
  * Pastel colours take turns around the wheel. A wheel is a circle, so the LAST
  * pocket also touches the FIRST one: if both would be pink, the last one is
  * butter yellow instead, so two neighbours never share a colour.
  *
- * @returns {'pink'|'mint'|'lilac'|'butter'|'peach'|'sky'}
+ * @returns {'pink'|'orchid'|'lilac'|'butter'|'peach'|'sky'}
  */
 export function pocketColor(index, count) {
   const color = POCKET_COLORS[index % POCKET_COLORS.length]

@@ -74,7 +74,7 @@ export default function RestaurantCard({ restaurant, minHeight }) {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {openStatus === 'open' && <span className={`${chip} bg-candy-mint text-emerald-800`}>{usesMallHours ? '🟢 Mall open, shop hours unknown' : '🟢 Scheduled open'}</span>}
+          {openStatus === 'open' && <span className={`${chip} bg-candy-orchid text-plum`}>{usesMallHours ? '☀️ Mall open, shop hours unknown' : '☀️ Scheduled open'}</span>}
           {openStatus === 'closed' && <span className={`${chip} bg-slate-100 text-slate-500`}>{usesMallHours ? '🌙 Mall scheduled closed' : '🌙 Scheduled closed'}</span>}
           {openStatus === 'unknown' && <span className={`${chip} bg-slate-100 text-slate-600`}>Hours unknown</span>}
           {/* `!= null` catches both null and undefined, but NOT 0 */}
@@ -85,7 +85,7 @@ export default function RestaurantCard({ restaurant, minHeight }) {
           {cuisine && <span className={`${chip} bg-candy-lilac text-violet-900`}>🍽️ {cuisine}</span>}
           {rating != null && <span className={`${chip} bg-candy-butter text-amber-900`}>⭐ {rating.toFixed(1)}</span>}
           {priceLevel != null && (
-            <span className={`${chip} bg-candy-mint text-emerald-800`}>{formatPriceLevel(priceLevel)}</span>
+            <span className={`${chip} bg-candy-orchid text-plum`}>{formatPriceLevel(priceLevel)}</span>
           )}
         </div>
 

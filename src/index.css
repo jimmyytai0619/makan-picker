@@ -17,7 +17,7 @@
   --color-candy-pink-deep: #d6336c; /* small pink text: 4.6:1 */
   --color-candy-pink-soft: #ffe0ea;
   --color-candy-peach: #ffd8c2;
-  --color-candy-mint: #c9f2e1;
+  --color-candy-orchid: #f3cdf5;
   --color-candy-lilac: #e3d6ff;
   --color-candy-butter: #fff1b8;
   --color-candy-sky: #d3ecff;
@@ -240,11 +240,11 @@ body {
   transition: transform 80ms, box-shadow 80ms;
 }
 
-/* An old-style greenish LCD screen */
+/* An old-style LCD screen, in lilac (the owner does not want green) */
 .lcd {
-  --lcd-ink: #2f3a22;
-  --lcd-ink-light: #7d8c5e;
-  background: #c4cfa1;
+  --lcd-ink: #4b3350;
+  --lcd-ink-light: #a48ac6;
+  background: #e3d6ff;
   border: 3px solid var(--color-plum);
   box-shadow: inset 0 3px 0 rgb(0 0 0 / 0.12);
 }

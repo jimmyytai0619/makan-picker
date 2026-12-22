@@ -555,15 +555,15 @@ export default function App() {
         {renderScreen()}
 
         {/* Required by OpenStreetMap's licence (ODbL) */}
-        <footer className="text-center text-xs font-semibold text-plum">
-          Map data ©{' '}
+        <footer className="text-center text-[0.6875rem] text-plum/75">
+          ©{' '}
           <a
             href="https://www.openstreetmap.org/copyright"
             target="_blank"
             rel="noreferrer"
-            className="font-bold text-plum hover:text-candy-pink-deep"
+            className="font-semibold text-plum/75 hover:text-candy-pink-deep"
           >
-            OpenStreetMap contributors
+            OpenStreetMap
           </a>
           {/* Required by Geoapify's free plan (the backup map search in api/places.js) */}
           {' · Powered by '}
@@ -571,12 +571,12 @@ export default function App() {
             href="https://www.geoapify.com/"
             target="_blank"
             rel="noreferrer"
-            className="font-bold text-plum hover:text-candy-pink-deep"
+            className="font-semibold text-plum/75 hover:text-candy-pink-deep"
           >
             Geoapify
           </a>
           {' · '}
-          <a href="/privacy.html" className="font-bold text-plum hover:text-candy-pink-deep">
+          <a href="/privacy.html" className="font-semibold text-plum/75 hover:text-candy-pink-deep">
             Privacy
           </a>
         </footer>

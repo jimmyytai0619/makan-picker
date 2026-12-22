@@ -10,8 +10,8 @@ export const FOOD_COLORS = {
   o: '#f2a541',
   a: '#ff8a65', // salmon
   y: '#ffd95e',
-  g: '#5bb974',
-  d: '#2f8a52',
+  g: '#9b6fd0',
+  d: '#7448a8',
   b: '#8a4b2d',
   n: '#5a2f1f',
   t: '#f0c98c',

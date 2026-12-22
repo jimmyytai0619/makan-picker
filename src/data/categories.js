@@ -7,7 +7,7 @@ export const CATEGORY_STYLE = {
   coffee_shop: { food: 'kopi', label: 'Coffee shop', bg: 'bg-candy-peach' },
   restaurant: { food: 'rice', label: 'Restaurant', bg: 'bg-candy-pink-soft' },
   fast_food: { food: 'burger', label: 'Fast food', bg: 'bg-candy-butter' },
-  food_court: { food: 'noodles', label: 'Food court', bg: 'bg-candy-mint' },
+  food_court: { food: 'noodles', label: 'Food court', bg: 'bg-candy-orchid' },
   ice_cream: { food: 'iceCream', label: 'Ice cream', bg: 'bg-candy-sky' },
   bakery: { food: 'bread', label: 'Bakery', bg: 'bg-candy-butter' },
   pastry: { food: 'cake', label: 'Cakes & pastry', bg: 'bg-candy-pink-soft' },

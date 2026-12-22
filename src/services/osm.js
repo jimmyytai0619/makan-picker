@@ -13,7 +13,7 @@
 // OSM's rules (free = be polite):
 //   - Nominatim: max 1 request per second, NO search-as-you-type.
 //     https://operations.osmfoundation.org/policies/nominatim/
-//   - You MUST show "© OpenStreetMap contributors" in the app.
+//   - You MUST show "© OpenStreetMap" (with a link) in the app.
 
 import { fetchWithTimeout } from '../utils/network'
 import { distanceInKm } from '../utils/geo'
