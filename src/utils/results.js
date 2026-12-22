@@ -107,11 +107,13 @@ export function savedCafeToRestaurant(cafe) {
  * @param {number} foundCount     places the search found, before hiding closed ones
  * @param {number} eligibleCount  places left after hiding closed ones
  * @param {string} craving
- * @returns {'area'|'craving'|'closed'|'hidden'}
+ * @param {boolean} [foundClosed] some were taken out with "Closed? Pick another"
+ * @returns {'area'|'craving'|'closed'|'hidden'|'none left'}
  */
-export function emptyReason(foundCount, eligibleCount, craving) {
+export function emptyReason(foundCount, eligibleCount, craving, foundClosed = false) {
   if (foundCount === 0) return parseKeywords(craving).length > 0 ? 'craving' : 'area'
-  return eligibleCount === 0 ? 'closed' : 'hidden'
+  if (eligibleCount === 0) return 'closed'
+  return foundClosed ? 'none left' : 'hidden'
 }
 
 /**

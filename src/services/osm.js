@@ -370,7 +370,7 @@ function toRestaurant(element, center, placeTypes) {
     rating: null,
     priceLevel: null,
     openingHours: tags.opening_hours ?? null,
-    floor: formatFloor(tags['level:ref'] ?? tags.level ?? tags['addr:floor']), // only about 1 in 5 places in malls
+    floor: formatFloor(tags['level:ref']) ?? formatFloor(tags.level) ?? formatFloor(tags['addr:floor']), // only about 1 in 5 places in malls
     unit: tags['addr:unit'] ?? null,
     openStatus: 'unknown', // filled in by addOpenStatus()
     photoUrl: null,

@@ -511,7 +511,17 @@ test('in a mall: only inside, with nearby, or outside, and a closed shop can be 
   await start.click()
   await expect(page.getByText(/1 mapped place inside Desa Mall/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Late Ramen' })).toBeVisible()
+
+  // The only place left turns out to be closed: say that, not "you hid it".
   await page.getByRole('button', { name: '← Filters' }).click()
+  await page.getByRole('button', { name: /^Roulette|Let the wheel/ }).click()
+  await page.getByRole('button', { name: 'Spin the wheel 🎡' }).click()
+  await page.getByRole('button', { name: /^Spin!/ }).click()
+  await page.getByRole('button', { name: /^Go with/ }).click({ timeout: 15000 })
+  await page.getByRole('button', { name: '🌙 Closed? Pick another' }).click()
+  await expect(page.getByText('No places left')).toBeVisible()
+  await page.getByRole('button', { name: 'Change filters' }).click()
+  await page.getByRole('button', { name: /^👆|Yum or nope/ }).click()
 
   // Nothing matches in the mall: say so, and how to see more.
   await page.getByPlaceholder(/mamak, nasi/).fill('laksa')

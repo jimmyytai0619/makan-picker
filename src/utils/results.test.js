@@ -87,3 +87,9 @@ describe('withoutRecent', () => {
     expect(withoutRecent([a, b], new Set(['a', 'b']))).toEqual([a, b])
   })
 })
+
+it('says "none left", not "you hid them", when the last place was found closed', () => {
+  expect(emptyReason(1, 1, '', true)).toBe('none left')
+  expect(emptyReason(1, 1, '')).toBe('hidden')
+  expect(emptyReason(1, 0, '', true)).toBe('closed')
+})

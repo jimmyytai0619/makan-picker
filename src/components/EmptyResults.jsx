@@ -3,6 +3,7 @@ import { LcdBowl } from './PixelBowl'
 const MESSAGES = {
   area: { title: 'No food places found here', hint: 'The map has nothing within this distance. Try a bigger distance or another area.' },
   closed: { title: 'Everything here is closed right now', hint: 'Turn off "Hide places scheduled closed" to see them anyway.' },
+  'none left': { title: 'No places left', hint: 'The last one was closed. Try a wider search, another area, or no craving.' },
   hidden: { title: "You've hidden every place here", hint: 'Bring some back from your hidden places, or try another area.' },
 }
 

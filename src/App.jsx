@@ -120,7 +120,7 @@ export default function App() {
   // For the 🥺 page, when there is nothing to show.
   const mall = filters.source === 'nearby' ? filters.location?.mall : undefined
   const onlyMallName = mall && filters.mallMode === 'only' ? mall.name : undefined
-  const whyEmpty = { mallName: onlyMallName, emptyReason: emptyReason(foundCount, results.length, filters.cuisineKeyword), craving: filters.cuisineKeyword.trim() }
+  const whyEmpty = { mallName: onlyMallName, emptyReason: emptyReason(foundCount, results.length, filters.cuisineKeyword, results.some((place) => closedIds.has(place.id))), craving: filters.cuisineKeyword.trim() }
 
   // --- Event handlers ---
 
@@ -151,7 +151,7 @@ export default function App() {
       .filter((place) => matchesKeywords(place, newFilters.cuisineKeyword))
     // Saved cafes first, then nearest. places is already sorted by distance,
     // and sort() keeps that order for ties, so this is all we need.
-    return { places: [...matching].sort((a, b) => Number(b.isSaved) - Number(a.isSaved)), reachKm: mapPlaces.reachKm ?? null }
+    return { places: [...matching].sort((a, b) => Number(b.isSaved) - Number(a.isSaved)), reachKm: onlyInMall ? null : mapPlaces.reachKm ?? null } // in a mall the walls are the limit
   }
 
   // `async` because it waits for the network.
