@@ -10,7 +10,7 @@ import RemovedScreen from './screens/RemovedScreen'
 import LibraryScreen from './screens/LibraryScreen'
 import { useAccount } from './hooks/useAccount'
 import { AccountBar, AccountError, SignInPrompt } from './components/AccountBar'
-import HeroBowl from './components/HeroBowl'
+import PetTable from './components/PetTable'
 import PixelBowl, { LcdBowl } from './components/PixelBowl'
 import { cleanFilters, readStored, writeStored, loadPreviousSearch, validPlaces } from './utils/preferences'
 import { ALL_PLACE_TYPES } from './data/placeTypes'
@@ -483,7 +483,7 @@ export default function App() {
               <div className="flex min-h-9 items-center justify-end">
                 <AccountBar account={account} />
               </div>
-              <HeroBowl onIdea={setIdea} />
+              <PetTable onIdea={setIdea} />
               <h1 className="mt-4 text-center text-[clamp(2.75rem,15vw,3.75rem)] leading-[0.95] font-black tracking-tighter text-plum">
                 Makan Apa?
               </h1>

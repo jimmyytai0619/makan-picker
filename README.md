@@ -9,7 +9,7 @@
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/1-start.jpg" width="200" alt="Home screen: the pink pixel toy suggests a food when tapped"></td>
+    <td><img src="docs/screenshots/1-start.jpg" width="200" alt="Home screen: a pixel cat and dog lift the food cover to suggest a dish when tapped"></td>
     <td><img src="docs/screenshots/2-loading.jpg" width="200" alt="Loading screen with a catch-the-snacks mini game"></td>
     <td><img src="docs/screenshots/3-swipe.jpg" width="200" alt="Swipe cards for nearby restaurants"></td>
   </tr>
