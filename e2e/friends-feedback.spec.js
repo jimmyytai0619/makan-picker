@@ -177,9 +177,9 @@ test('swiping is steady: the buttons stay put and the card behind grows into pla
 
   // No empty gap under a short card: every card in the stack is the same height.
   const gapUnderCard = () => page.evaluate(() => {
-    const card = document.querySelector('.cursor-grab article').getBoundingClientRect()
-    const hint = [...document.querySelectorAll('p')].find(p => p.textContent.startsWith('Swipe right'))
-    return Math.round(hint.getBoundingClientRect().top - card.bottom)
+    const holder = document.querySelector('.cursor-grab')
+    const stack = holder.parentElement.parentElement // the buttons come right after it
+    return Math.round(stack.getBoundingClientRect().bottom - holder.querySelector('article').getBoundingClientRect().bottom)
   })
   for (const n of [2, 3, 4]) {
     if (n > 2) await page.getByRole('button', { name: 'Skip', exact: true }).click()
@@ -693,3 +693,27 @@ test('a like counts even when you open your picks before the card has flown away
   await page.getByRole('button', { name: /Keep swiping \(1 left\)/ }).click()
   await expect(page.getByText('2 / 2')).toBeVisible() // counted once, not twice
 })
+
+for (const size of [{ width: 320, height: 568 }, { width: 390, height: 664 }]) {
+  test(`swipe tips and Spin sit right above the buttons, always on screen, at ${size.width} px`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await mockMap(page)
+    const third = { ...elements[1], id: 4, lat: 3.1025, tags: { name: 'Kedai Tiga', amenity: 'cafe' } }
+    await page.route('**/api/places?**', route => route.fulfill({ json: { elements: [...elements, third] } }))
+    await page.goto('/')
+    await selectLocation(page)
+    await page.getByRole('button', { name: 'Start swiping 💘' }).click()
+    for (const tip of ['Nope', 'Swipe the card', 'Yum']) await expect(page.getByText(tip, { exact: tip === 'Swipe the card' }).first()).toBeInViewport()
+    const like = page.getByRole('button', { name: 'Like', exact: true })
+    await like.click()
+    await expect(page.getByText('One more ♥ to spin')).toBeInViewport({ ratio: 1 })
+    await like.click()
+    const spin = page.getByRole('button', { name: 'Spin my 2 picks' })
+    await expect(spin).toBeInViewport({ ratio: 1 })
+    const [spinBox, likeBox] = [await spin.boundingBox(), await like.boundingBox()]
+    expect(likeBox.y - (spinBox.y + spinBox.height)).toBeGreaterThanOrEqual(0) // above it, not over it
+    expect(likeBox.y - (spinBox.y + spinBox.height)).toBeLessThan(24)
+    await spin.click()
+    await expect(page.getByText('2 places on the wheel')).toBeVisible()
+  })
+}

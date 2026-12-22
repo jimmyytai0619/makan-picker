@@ -14,7 +14,7 @@
     <td><img src="docs/screenshots/3-swipe.jpg" width="200" alt="Swipe cards for nearby restaurants"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/4-spin-button.jpg" width="200" alt="After 2 likes, a Spin button appears at the top with confetti"></td>
+    <td><img src="docs/screenshots/4-spin-button.jpg" width="200" alt="After 2 likes, a Spin button appears above the buttons, with confetti"></td>
     <td><img src="docs/screenshots/5-roulette.jpg" width="200" alt="Pastel roulette wheel, with a Not this one button to take the winner off"></td>
     <td><img src="docs/screenshots/6-result.jpg" width="200" alt="The winner, with Google Maps, Waze and Share buttons"></td>
   </tr>
