@@ -62,7 +62,7 @@ function prefersReducedMotion() {
  *   craving?: string,
  * }} props
  */
-export default function RouletteScreen({ candidates, totalCount, onShuffle, onSkip, onUndoSkip, onPicked, onLanded, onBack, emptyReason, craving }) {
+export default function RouletteScreen({ candidates, totalCount, onShuffle, onSkip, onUndoSkip, onPicked, onLanded, onBack, emptyReason, craving, mallName }) {
   const [rotation, setRotation] = useState(0) // wheel angle in degrees (keeps growing)
   const [isSpinning, setIsSpinning] = useState(false)
   const [winnerIndex, setWinnerIndex] = useState(null)
@@ -127,7 +127,7 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onSk
 
   if (count === 0) {
     return (
-      <EmptyResults reason={emptyReason} craving={craving} onBack={onBack} />
+      <EmptyResults reason={emptyReason} craving={craving} mallName={mallName} onBack={onBack} />
     )
   }
 

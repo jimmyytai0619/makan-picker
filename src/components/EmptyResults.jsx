@@ -3,13 +3,16 @@ import { LcdBowl } from './PixelBowl'
 const MESSAGES = {
   area: { title: 'No food places found here', hint: 'The map has nothing within this distance. Try a bigger distance or another area.' },
   closed: { title: 'Everything here is closed right now', hint: 'Turn off "Hide places scheduled closed" to see them anyway.' },
+  'none left': { title: 'No places left', hint: 'The last one was closed. Try a wider search, another area, or no craving.' },
   hidden: { title: "You've hidden every place here", hint: 'Bring some back from your hidden places, or try another area.' },
 }
 
 /** The empty bowl page: says WHY there is nothing to show, and what to change. */
-export default function EmptyResults({ reason, craving, onBack }) {
+export default function EmptyResults({ reason, craving, mallName, onBack }) {
   const { title, hint } =
-    reason === 'craving'
+    mallName && (reason === 'craving' || reason === 'area')
+      ? { title: reason === 'craving' ? `Nothing for "${craving}" in ${mallName}` : `No food places listed in ${mallName}`, hint: 'The map doesn\'t list every shop in a mall. Choose "Mall + nearby" to see more.' }
+      : reason === 'craving'
       ? { title: `Nothing found for "${craving}"`, hint: 'The map may not list every dish. Try another word, or clear your craving.' }
       : (MESSAGES[reason] ?? { title: 'No places to show', hint: 'Go back and change your search.' })
   return (

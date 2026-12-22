@@ -216,6 +216,32 @@ describe('places query', () => {
     })
   })
 
+  describe('outdated and half-finished answers', () => {
+    const daysAgo = (days) => new Date(Date.now() - days * 86400000).toISOString()
+    const places = (id, more) => ({ ok: true, status: 200, json: async () => ({ elements: [{ type: 'node', id, lat: 3.139, lon: 101.687, tags: { name: `Cafe ${id}`, amenity: 'cafe' } }], ...more }) })
+    const old = () => places(1, { osm3s: { timestamp_osm_base: daysAgo(90) } })
+    const fresh = () => places(2, { osm3s: { timestamp_osm_base: daysAgo(0) } })
+    const SERVERS = ['https://old.example/x', 'https://next.example/x']
+
+    it('skips a server whose map is months old, or that stopped halfway', async () => {
+      for (const first of [old, () => places(1, { remark: 'runtime error: Query timed out' })]) {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(first()).mockResolvedValueOnce(fresh()))
+        expect((await fetchFromOverpass('query', SERVERS)).server).toBe('next.example')
+      }
+    })
+    it('prefers the backup to an outdated map, but an outdated map to nothing', async () => {
+      const backup = { ok: true, status: 200, json: async () => ({ features: [{ properties: { name: 'New Cafe', lat: 3.139, lon: 101.687, datasource: { raw: { osm_id: 9, osm_type: 'n', amenity: 'cafe' } } } }] }) }
+      const run = (backupAnswer, key = 'key') => {
+        vi.stubGlobal('fetch', vi.fn(async (url) => (String(url).includes('geoapify') ? backupAnswer : old())))
+        return findPlaces(searchParams(), key, { servers: SERVERS })
+      }
+      expect((await run(backup)).elements[0].id).toBe(9)
+      expect(await run({ ok: false, status: 500 })).toMatchObject({ outdated: true, elements: [{ id: 1 }] })
+      expect(await run({ ok: true, status: 200, json: async () => ({ features: [] }) })).toMatchObject({ outdated: true })
+      expect(await run(null, '')).toMatchObject({ outdated: true })
+    })
+  })
+
   it('keeps non-food places from the backup out, like the free servers do', () => {
     const place = (raw) => ({ properties: { name: 'X', lat: 3, lon: 101, categories: ['commercial.food_and_drink.drinks'], datasource: { raw: { osm_id: 5, osm_type: 'n', name: 'X', ...raw } } } })
     const all = Object.keys(PLACE_TYPES)

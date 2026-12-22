@@ -27,3 +27,12 @@ it('late-night places open past midnight (e.g. a mamak 18:00-03:00) are open at 
   const [closed] = await addOpenStatus([{ openingHours: 'Mo-Su 18:00-03:00' }], new Date('2026-10-06T20:00:00Z'))
   expect(closed.openStatus).toBe('closed')
 })
+it('a shop with no hours goes by its mall, but its own hours always win', async () => {
+  const night = new Date('2026-10-07T15:00:00Z') // 23:00 in Malaysia
+  const places = await addOpenStatus([
+    { openingHours: null, mallHours: 'Mo-Su 10:00-22:00' },
+    { openingHours: 'Mo-Su 10:00-02:00', mallHours: 'Mo-Su 10:00-22:00' },
+    { openingHours: null, mallHours: null },
+  ], night)
+  expect(places.map((p) => p.openStatus)).toEqual(['closed', 'open', 'unknown'])
+})

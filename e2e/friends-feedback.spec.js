@@ -227,7 +227,7 @@ test('nothing to show: says why, on the swipe screen and the wheel', async ({ pa
 
   // Everything closed: say so, and how to see them anyway.
   await page.reload()
-  await page.route('**/api/places?**', route => route.fulfill({ json: { elements: elements.map(e => ({ ...e, tags: { ...e.tags, opening_hours: 'off' } })) } }))
+  await page.route('**/api/places?**', route => route.fulfill({ json: { elements: elements.map(e => ({ ...e, tags: { ...e.tags, opening_hours: '1999 Jan 01 10:00-11:00' } })) } }))
   await page.getByRole('switch', { name: /Hide places scheduled closed/ }).check()
   await page.getByRole('button', { name: 'Spin the wheel 🎡' }).click()
   await expect(page.getByText('Everything here is closed right now')).toBeVisible()
@@ -453,4 +453,79 @@ test('a new area search clears the old answers first, so they cannot be tapped b
   await expect.poll(() => Boolean(release)).toBe(true)
   release()
   await expect(page.getByRole('button', { name: /Second, Kuala Lumpur/ })).toBeVisible()
+})
+
+test('in a mall: only inside, with nearby, or outside, and a closed shop can be swapped', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-10-07T15:00:00Z')) // 23:00 in Malaysia: the mall is shut
+  await mockMap(page)
+  const outline = [[101.684, 3.1005], [101.6855, 3.1005], [101.6855, 3.1025], [101.684, 3.1025], [101.684, 3.1005]]
+  await page.route('**/nominatim.openstreetmap.org/search?**', route => route.fulfill({ json: [{ lat: '3.1015', lon: '101.6847', category: 'shop', type: 'mall', display_name: 'Desa Mall, Jalan Desa, Kuala Lumpur, Malaysia', geojson: { type: 'Polygon', coordinates: [outline] }, extratags: { opening_hours: 'Mo-Su 10:00-22:00' } }] }))
+  const inside = [
+    { type: 'node', id: 11, lat: 3.1012, lon: 101.6845, tags: { name: 'Level Six Kopi', amenity: 'cafe', level: '6' } },
+    { type: 'node', id: 12, lat: 3.1018, lon: 101.685, tags: { name: 'Late Ramen', amenity: 'restaurant', opening_hours: 'Mo-Su 10:00-02:00' } },
+    { type: 'node', id: 13, lat: 3.1016, lon: 101.685, tags: { name: 'Old Kopi (Closed)', amenity: 'cafe' } },
+  ]
+  let asked
+  await page.route('**/api/places?**', route => { asked = new URL(route.request().url()); return route.fulfill({ json: { elements: [...inside, elements[1]] } }) })
+  await page.goto('/')
+  await page.getByPlaceholder('e.g. Cheras, SS15, Mid Valley').fill('Desa Mall')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await page.getByRole('button', { name: /Desa Mall/ }).click()
+  await expect(page.getByTestId('mall-outline')).toBeVisible()
+
+  // Only in the mall (the first choice): no distance to set.
+  await expect(page.getByRole('button', { name: 'Only in the mall' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('slider')).toHaveCount(0)
+  const start = page.getByRole('button', { name: 'Start swiping 💘' })
+  await start.click()
+  await expect(page.getByText(/2 mapped places inside Desa Mall/)).toBeVisible()
+  expect(asked.searchParams.get('radiusKm')).toBe('1')
+  await expect(page.getByText('🏬 Desa Mall · Level 6').first()).toBeVisible()
+  await expect(page.getByText('🌙 Mall scheduled closed').first()).toBeVisible()
+
+  // Like both, open one: it's closed, so swap it. No account needed.
+  await page.getByRole('button', { name: 'Like', exact: true }).click()
+  await expect(page.getByText('2 / 2')).toBeVisible()
+  await page.getByRole('button', { name: /See my picks/ }).click()
+  await page.getByRole('button', { name: /^(?!Remove).*Level Six Kopi/ }).click()
+  await page.getByRole('button', { name: '🌙 Closed? Pick another' }).click()
+  await expect(page.getByRole('button', { name: /Level Six Kopi/ })).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  // The mall is still there after a reload.
+  await page.reload()
+  await page.getByRole('button', { name: 'Mall + nearby' }).click()
+  await page.getByRole('slider').fill('1')
+  await start.click()
+  await expect(page.getByText(/3 mapped places within 1 km of Desa Mall/)).toBeVisible()
+  await page.getByRole('button', { name: '← Filters' }).click()
+  await page.getByRole('button', { name: 'Outside only' }).click()
+  await start.click()
+  await expect(page.getByText(/1 mapped place within 1 km of Desa Mall.*outside the mall/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Desa Kopi' })).toBeVisible()
+  await page.getByRole('button', { name: '← Filters' }).click()
+
+  // Hiding closed places also hides shops with no hours while their mall is shut.
+  await page.getByRole('button', { name: 'Only in the mall' }).click()
+  await page.getByRole('switch', { name: /Hide places scheduled closed/ }).check()
+  await start.click()
+  await expect(page.getByText(/1 mapped place inside Desa Mall/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Late Ramen' })).toBeVisible()
+
+  // The only place left turns out to be closed: say that, not "you hid it".
+  await page.getByRole('button', { name: '← Filters' }).click()
+  await page.getByRole('button', { name: /^Roulette|Let the wheel/ }).click()
+  await page.getByRole('button', { name: 'Spin the wheel 🎡' }).click()
+  await page.getByRole('button', { name: /^Spin!/ }).click()
+  await page.getByRole('button', { name: /^Go with/ }).click({ timeout: 15000 })
+  await page.getByRole('button', { name: '🌙 Closed? Pick another' }).click()
+  await expect(page.getByText('No places left')).toBeVisible()
+  await page.getByRole('button', { name: 'Change filters' }).click()
+  await page.getByRole('button', { name: /^👆|Yum or nope/ }).click()
+
+  // Nothing matches in the mall: say so, and how to see more.
+  await page.getByPlaceholder(/mamak, nasi/).fill('laksa')
+  await start.click()
+  await expect(page.getByText('Nothing for "laksa" in Desa Mall')).toBeVisible()
+  await expect(page.getByText(/Choose "Mall \+ nearby"/)).toBeVisible()
 })

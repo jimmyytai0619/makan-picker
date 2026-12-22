@@ -17,10 +17,12 @@
 
 const OVERPASS_SERVERS = [
   // Independent public mirrors. Trying the smaller, often less-congested
-  // instances first makes a real difference when the main OSM instance is busy.
-  'https://overpass.kumi.systems/api/interpreter',
+  // instance first makes a real difference when the main OSM instance is busy.
   'https://overpass.private.coffee/api/interpreter',
   'https://overpass-api.de/api/interpreter',
+  // Last, because its copy of the map was months old in Dec 2026: 12 food places
+  // inside 1 Utama instead of 57 (see MAX_MAP_AGE_DAYS).
+  'https://overpass.kumi.systems/api/interpreter',
 ]
 
 const USER_AGENT = 'MakanPicker/0.1 (+https://eh-makan-apa.vercel.app)'
@@ -32,6 +34,16 @@ const TIMEOUT_PER_SERVER_MS = 6000
 // 18 s of waiting. Dec 2026: two mirrors' databases were down and the main
 // server refused our requests, so every search waited for that.)
 export const BACKUP_AFTER_MS = 2500
+
+// A mirror whose copy of the map is older than this is only used when every
+// other source fails: new shops are missing and closed ones are still there.
+export const MAX_MAP_AGE_DAYS = 14
+
+/** Every Overpass answer says how fresh its map is. No (readable) date counts as fresh. */
+function isOutdated(data, now = Date.now()) {
+  const madeAt = Date.parse(data.osm3s?.timestamp_osm_base)
+  return Number.isFinite(madeAt) && now - madeAt > MAX_MAP_AGE_DAYS * 24 * 60 * 60 * 1000
+}
 
 // BACKUP: Geoapify (https://www.geoapify.com) serves the same OpenStreetMap data
 // from its own servers. Used only when every free Overpass server fails, and only
@@ -98,6 +110,11 @@ const KEPT_TAGS = [
   'addr:postcode',
   'addr:city',
   'website',
+  // Which floor and lot, for places in a mall
+  'level',
+  'level:ref',
+  'addr:floor',
+  'addr:unit',
 ]
 
 /**
@@ -152,11 +169,13 @@ out center tags;`
 }
 
 /**
- * Tries each Overpass server in order until one answers.
+ * Tries each Overpass server in order until one gives a complete, up-to-date answer.
+ * If there was only an outdated one, the error carries it as `outdated`.
  * @returns {Promise<{ elements: any[], server: string }>}
  */
 export async function fetchFromOverpass(query, servers = OVERPASS_SERVERS, timeoutMs = TIMEOUT_PER_SERVER_MS, stop = undefined) {
   const failures = []
+  let outdated = null
 
   for (const serverUrl of servers) {
     if (stop?.aborted) break // the backup already answered: don't bother the next server
@@ -181,13 +200,23 @@ export async function fetchFromOverpass(query, servers = OVERPASS_SERVERS, timeo
         failures.push(`${host}: no places list`)
         continue
       }
+      // Out of time or memory: Overpass then still answers "200 OK", with only part of the places.
+      if (/error/i.test(data.remark ?? '')) {
+        failures.push(`${host}: stopped halfway`)
+        continue
+      }
+      if (isOutdated(data)) {
+        failures.push(`${host}: outdated map (${data.osm3s.timestamp_osm_base})`)
+        outdated ??= { elements: data.elements, server: host, outdated: true }
+        continue
+      }
       return { elements: data.elements, server: host }
     } catch (err) {
       failures.push(`${host}: ${err.name}`) // e.g. TimeoutError, TypeError
     }
   }
 
-  throw new Error(`All Overpass servers failed -> ${failures.join(' | ')}`)
+  throw Object.assign(new Error(`All Overpass servers failed -> ${failures.join(' | ')}`), { outdated })
 }
 
 /**
@@ -330,7 +359,9 @@ function withStop(timeoutSignal, stop) {
 export function findPlaces(params, apiKey = process.env.GEOAPIFY_API_KEY, { backupAfterMs = BACKUP_AFTER_MS, servers } = {}) {
   const stop = new AbortController()
   const overpass = fetchFromOverpass(buildQuery(params), servers, undefined, stop.signal)
-  if (!apiKey) return overpass
+  // An old map is still better than no answer at all.
+  const orOutdated = (err) => { if (err.outdated) return err.outdated; throw err }
+  if (!apiKey) return overpass.catch(orOutdated)
 
   return new Promise((resolve, reject) => {
     let finished = false
@@ -348,6 +379,7 @@ export function findPlaces(params, apiKey = process.env.GEOAPIFY_API_KEY, { back
     }
     const failIfBothFailed = () => {
       if (finished || !overpassError || (!backupError && !backupEmpty)) return
+      if (overpassError.outdated) return finish(overpassError.outdated)
       if (backupEmpty) return finish(backupEmpty)
       finished = true
       clearTimeout(timer)
@@ -360,7 +392,7 @@ export function findPlaces(params, apiKey = process.env.GEOAPIFY_API_KEY, { back
       backupStarted = true
       fetchFromGeoapify(params, apiKey, undefined, stop.signal).then(
         (result) => {
-          if (result.elements.length > 0 || overpassError) finish(result)
+          if (result.elements.length > 0 || (overpassError && !overpassError.outdated)) finish(result)
           else { backupEmpty = result; failIfBothFailed() }
         },
         (err) => { backupError = err; failIfBothFailed() },
@@ -413,7 +445,7 @@ export default async function handler(req, res) {
 
   const started = Date.now()
   try {
-    const { elements, server, limited } = await findPlaces(params)
+    const { elements, server, limited, outdated } = await findPlaces(params)
     return sendJson(
       res,
       200,
@@ -425,7 +457,8 @@ export default async function handler(req, res) {
         // search from anyone is instant and doesn't hit Overpass again.
         // stale-while-revalidate: after that, serve the old answer while
         // fetching a fresh one in the background (for up to 7 more days).
-        'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800',
+        // An outdated map is kept for 10 minutes only, so a better answer can replace it.
+        'Cache-Control': outdated ? 'public, s-maxage=600' : 'public, s-maxage=86400, stale-while-revalidate=604800',
         'X-Data-Source': server, // handy for debugging: which server answered
         'Server-Timing': `search;dur=${Date.now() - started}`, // how long the map search took (browser dev tools show it)
       },

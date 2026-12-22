@@ -13,10 +13,11 @@ const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], Arrow
  * @param {{
  *   center: import('../models').LatLng,
  *   accuracyM?: number | null,            // GPS: draws how far off the pin may be
+ *   outline?: number[][][],               // a mall's shape, as [lng, lat] corners
  *   onMove?: (center: import('../models').LatLng) => void,
  * }} props
  */
-export default function PinMap({ center, accuracyM, onMove }) {
+export default function PinMap({ center, accuracyM, outline, onMove }) {
   const boxRef = useRef(null)
   const dragRef = useRef(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -60,6 +61,11 @@ export default function PinMap({ center, accuracyM, onMove }) {
       moveFrom(center, arrow[0] * KEY_STEP_PX, arrow[1] * KEY_STEP_PX)
     },
   }
+  const middle = toPixel(center, zoom)
+  const shape = outline?.map((ring) => `M${ring.map(([lng, lat]) => {
+    const at = toPixel({ lat, lng }, zoom)
+    return `${(at.x - middle.x + size.width / 2).toFixed(1)} ${(at.y - middle.y + size.height / 2).toFixed(1)}`
+  }).join('L')}Z`).join('')
   const circle = accuracyM ? metresToPixels(accuracyM, center.lat, zoom) * 2 : 0
 
   return (
@@ -75,6 +81,11 @@ export default function PinMap({ center, accuracyM, onMove }) {
             style={{ left: tile.left, top: tile.top }}
           />
         ))}
+        {shape && size.width > 0 && (
+          <svg className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden="true" data-testid="mall-outline">
+            <path d={shape} fill="var(--color-candy-pink)" fillOpacity="0.22" stroke="var(--color-candy-pink-deep)" strokeWidth="3" strokeLinejoin="round" />
+          </svg>
+        )}
         {circle > 24 && (
           <span className="pointer-events-none absolute top-1/2 left-1/2 -translate-1/2 rounded-full border-2 border-candy-pink bg-candy-pink/15" style={{ width: circle, height: circle }} />
         )}

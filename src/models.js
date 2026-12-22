@@ -39,7 +39,11 @@
  * @property {number|null} rating        always null with OSM — kept for a future data source
  * @property {1|2|3|4|null} priceLevel   always null with OSM — kept for a future data source
  * @property {string|null} openingHours  raw OSM text, e.g. "Mo-Su 08:00-22:00"
- * @property {'open'|'closed'|'unknown'} openStatus  worked out from openingHours at search time
+ * @property {'open'|'closed'|'unknown'} openStatus  worked out from openingHours (or else mallHours) at search time
+ * @property {string|null} [floor]       e.g. "Level 6" (OSM, about 1 in 5 places in malls)
+ * @property {string|null} [unit]        lot number, e.g. "LG-12"
+ * @property {string} [mallName]         set when it is inside the mall that was searched
+ * @property {string|null} [mallHours]   that mall's opening hours
  * @property {string|null} photoUrl      always null with OSM; card shows an emoji instead
  * @property {boolean} isSaved           true if it's in the user's My Cafes list
  * @property {string|null} sourceUrl     IG / XHS post link, if saved with one
@@ -64,6 +68,14 @@
  * @property {number} lng
  * @property {string} label   what we show the user, e.g. "Cheras, Kuala Lumpur"
  * @property {boolean} [isBig]  a whole city or district: its middle may be far from you
+ * @property {Mall} [mall]      set when the place is a mall whose shape is on the map
+ */
+
+/**
+ * @typedef {Object} Mall
+ * @property {string} name          e.g. "1 Utama"
+ * @property {string|null} hours    raw OSM opening hours
+ * @property {number[][][]} outline the edge of each building, as [lng, lat] corners
  */
 
 /**
@@ -74,6 +86,7 @@
  * @property {'nearby'|'saved'} source    search the map, or shuffle My Cafes
  * @property {ChosenLocation|null} location
  * @property {number} maxDistanceKm
+ * @property {'only'|'both'|'outside'} mallMode  used when the location is a mall
  * @property {string} cuisineKeyword      comma-separated, e.g. "mamak, roti" — empty = anything
  * @property {boolean} avoidRecent        exclude the last 20 different wheel winners
  * @property {boolean} hideClosed         hide places we KNOW are closed right now
@@ -85,6 +98,7 @@ export const DEFAULT_FILTERS = {
   source: 'nearby',
   location: null, // user must choose — no more fake Cheras default
   maxDistanceKm: 3,
+  mallMode: 'only',
   cuisineKeyword: '',
   hideClosed: false,
   avoidRecent: false,

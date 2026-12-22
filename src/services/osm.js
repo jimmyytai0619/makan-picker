@@ -18,6 +18,7 @@
 import { fetchWithTimeout } from '../utils/network'
 import { distanceInKm } from '../utils/geo'
 import { formatOsmAddress, formatReverseAddress } from '../utils/address'
+import { formatFloor, isInMall, outlineFromGeojson } from '../utils/mall'
 
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search'
 const NOMINATIM_REVERSE_URL = 'https://nominatim.openstreetmap.org/reverse'
@@ -25,7 +26,7 @@ const PLACES_API_URL = '/api/places' // same website, so no CORS problems
 
 // Bump this whenever api/places.js starts sending new data. It changes the URL,
 // so Vercel's CDN can't hand out an old cached answer that's missing it.
-const PLACES_API_VERSION = '9' // 9: backup pages together, `limited` flag (8: 0.003° grid, 7: food-only backup)
+const PLACES_API_VERSION = '11' // 11: no outdated maps, 10: floor and unit number, 9: backup pages together, `limited` flag (8: 0.003° grid, 7: food-only backup)
 
 // Our server tries 2 Overpass servers (12 s each), so wait a little longer than that.
 const PLACES_TIMEOUT_MS = 30000
@@ -74,6 +75,9 @@ export async function geocode(text) {
     limit: '10', // ask for more, then put real areas first and keep the best 5
     countrycodes: 'my', // Malaysia only
     'accept-language': 'en',
+    polygon_geojson: '1', // the drawn outline, so "only in the mall" can be exact...
+    polygon_threshold: '0.00005', // ...to about 5 m, which keeps the download small
+    extratags: '1', // the mall's opening hours
   })
 
   /** @returns {Promise<Array<{place_id: number, lat: string, lon: string, display_name: string}>>} */
@@ -93,7 +97,56 @@ export async function geocode(text) {
     results = await ask()
   }
 
+  // "Mid Valley", "KLCC" and "Gurney Paragon" find only a station or bus stop
+  // named after the mall. Asking for "Mid Valley mall" finds the mall itself.
+  if (mayHideAMall(results, params.get('q'))) {
+    params.set('q', `${params.get('q')} mall`)
+    const malls = await ask().catch(() => []) // an extra: without it the first answer still stands
+    results = [...results, ...nearbyMalls(malls, results)]
+  }
+
   return locationCandidates(results, malaysianQuery(text))
+}
+
+const mallOutline = (r) => (r?.category === 'shop' && r.type === 'mall' ? outlineFromGeojson(r.geojson) : null)
+
+/** No mall in the answer, and the best match isn't a town or suburb either. */
+function mayHideAMall(results, query) {
+  if (!Array.isArray(results) || /\b(mall|megamall)\b/i.test(query)) return false
+  if (results.length === 0) return true
+  if (results.some(mallOutline)) return false
+  const { category, type } = results[0] ?? {}
+  return typeof category === 'string' && (type === 'square' || !['place', 'boundary'].includes(category))
+}
+
+// The mall must be where the first answer was: "SS2 mall" may find one in another state.
+const MALL_NEAR_KM = 2
+function nearbyMalls(malls, results) {
+  if (!Array.isArray(malls)) return []
+  const point = (r) => ({ lat: Number(r.lat), lng: Number(r.lon) })
+  return malls
+    .filter((mall) => mallOutline(mall) && (results.length === 0 || results.some((r) => distanceInKm(point(r), point(mall)) <= MALL_NEAR_KM)))
+    .map((mall) => ({ ...mall, isFoundMall: true }))
+}
+
+// "1 Utama (Old Wing)" and "1 Utama (New Wing)" are two drawings of one mall.
+const mallName = (label) => firstPart(label).replace(/\s*\([^)]*\)/g, '').trim() || firstPart(label)
+const SAME_MALL_KM = 0.8
+
+/**
+ * The mall a result is, with the outlines of all its wings together. A second
+ * marker for a mall, standing inside the outline, counts as that mall too.
+ * @returns {import('../models').Mall | null}
+ */
+function mallOf(place, places) {
+  if (place.type !== 'mall') return null
+  const main = place.outline ? place : places.find((other) => other.outline && isInMall(place, other))
+  if (!main) return null
+  const name = mallName(main.label)
+  const wings = places.filter((other) => other.outline && nameKey(mallName(other.label)) === nameKey(name) && distanceInKm(other, main) <= SAME_MALL_KM)
+  // "PH,Mo-Su 10:00-22:00": holidays have the same hours, so the shorter text means the same.
+  const hours = wings.find((wing) => wing.hours)?.hours.replace(/^PH,\s*(?=Mo-Su)/, '') ?? null
+  return { name, hours, outline: wings.flatMap((wing) => wing.outline) }
 }
 
 // Short forms Malaysians type, and spellings the map doesn't know.
@@ -106,6 +159,7 @@ const MALAYSIAN_WORDS = [
   [/\bsg\b\.?/gi, 'Sungai'],
   [/\blrg\b\.?/gi, 'Lorong'],
   [/\bgeorgetown\b/gi, 'George Town'],
+  [/\bmidvalley\b/gi, 'Mid Valley'],
   [/^bangi$/i, 'Bandar Baru Bangi'], // on its own the map only knows the old station, 7 km from the town
 ]
 
@@ -184,14 +238,15 @@ export function locationCandidates(results, query = '') {
     const isDistrict = ['district', 'county'].includes(r.addresstype)
     // Only drawn borders have a real size: a plain point gets a made-up box.
     const isBig = r.category === 'boundary' && spanKm(r.boundingbox) > BIG_AREA_KM
-    return [{ lat, lng, label: r.display_name, type, isState, isDistrict, isBig, isStop: STOP_TYPES.has(type), order }]
+    return [{ lat, lng, label: r.display_name, type, isState, isDistrict, isBig, isStop: STOP_TYPES.has(type), order,
+      isFoundMall: r.isFoundMall === true, outline: mallOutline(r), hours: typeof r.extratags?.opening_hours === 'string' ? r.extratags.opening_hours : null }]
   })
   const best = valid[0]
   for (const place of valid) {
     const isArea = AREA_TYPES.has(place.type) && !place.isState
     // The middle of Batu Pahat district is 11 km from Batu Pahat town, so the town goes first.
     const hasTown = place.isDistrict && valid.some((other) => !other.isDistrict && !other.isState && AREA_TYPES.has(other.type) && nameKey(firstPart(other.label)) === nameKey(firstPart(place.label)))
-    place.rank = place.isState ? 3 : hasTown ? 2 : isArea && isAskedFor(place.label, query, best.label) && (best.isDistrict || best.isState || distanceInKm(place, best) <= SAME_PLACE_KM) ? 0 : 1
+    place.rank = place.isState ? 3 : hasTown ? 2 : isArea && isAskedFor(place.label, query, best.label) && (best.isDistrict || best.isState || distanceInKm(place, best) <= SAME_PLACE_KM) ? 0 : place.isFoundMall ? 0.5 : 1
   }
   for (const stop of valid.filter((place) => place.isStop)) {
     const named = nameKey(firstPart(stop.label))
@@ -211,11 +266,16 @@ export function locationCandidates(results, query = '') {
     if (!duplicate) kept.push(place)
   }
 
-  return kept.slice(0, 5).map(({ lat, lng, label, type, isStop, isBig }) => ({
-    lat, lng, label,
-    ...(isBig ? { isBig } : {}),
-    locationType: isStop ? `${type.replaceAll('_', ' ')} · nearby stop, not the area itself` : type ? type.replaceAll('_', ' ') : 'map location',
-  }))
+  return kept.slice(0, 5).map((place) => {
+    const { lat, lng, label, type, isStop, isBig } = place
+    const mall = mallOf(place, valid)
+    return {
+      lat, lng, label,
+      ...(isBig ? { isBig } : {}),
+      ...(mall ? { mall } : {}),
+      locationType: isStop ? `${type.replaceAll('_', ' ')} · nearby stop, not the area itself` : type ? type.replaceAll('_', ' ') : 'map location',
+    }
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -265,6 +325,15 @@ export function reverseGeocode(lat, lng) {
 // ---------------------------------------------------------------------------
 
 /**
+ * Some mappers write that a place closed down in its name or its hours instead
+ * of deleting it. "(Closed on Mondays)" is a normal open place.
+ */
+export function isMarkedClosed({ name = '', opening_hours: hours = '' }) {
+  return /[([]\s*(permanently |temporarily )?(closed|tutup)( down)?\s*[)\]]|\b(permanently|temporarily) closed\b/i.test(name) ||
+    /^\s*(off|closed)(\s*"[^"]*")?\s*$/i.test(hours)
+}
+
+/**
  * Converts one element from /api/places into our Restaurant model.
  * This "mapping" step means the rest of the app never sees OSM's format.
  *
@@ -277,6 +346,7 @@ function toRestaurant(element, center, placeTypes) {
 
   const tags = element.tags ?? {}
   if (typeof tags.name !== 'string' || !tags.name.trim()) return null
+  if (isMarkedClosed(tags)) return null
   // Only the food types that were searched for (an older stored answer could
   // still hold an alcohol shop or a money changer from the backup source).
   // (A place with no type tag at all is kept, as before: the server only sends
@@ -300,6 +370,8 @@ function toRestaurant(element, center, placeTypes) {
     rating: null,
     priceLevel: null,
     openingHours: tags.opening_hours ?? null,
+    floor: formatFloor(tags['level:ref']) ?? formatFloor(tags.level) ?? formatFloor(tags['addr:floor']), // only about 1 in 5 places in malls
+    unit: tags['addr:unit'] ?? null,
     openStatus: 'unknown', // filled in by addOpenStatus()
     photoUrl: null,
     isSaved: false,

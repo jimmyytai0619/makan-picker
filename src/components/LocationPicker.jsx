@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import PinMap from './PinMap'
 import { geocode, reverseGeocode } from '../services/osm'
+import { isInMall } from '../utils/mall'
 import { googleMapsPlaceUrl, shortPlaceLabel } from '../utils/address'
 import { getCurrentPosition, gpsWarnings } from '../utils/geo'
 import { formatDistance, formatTimeAgo } from '../utils/format'
@@ -63,7 +64,8 @@ export default function LocationPicker({ value, onChange }) {
   // Every move counts straight away, so pressing Start without "Use this spot"
   // still searches from where the pin is, never from the old place.
   function handleMove(center) {
-    onChange({ ...center, label: PIN_LABEL, locationType: 'pin' })
+    const { mall } = movedFrom // still that mall while the pin is inside it
+    onChange({ ...center, label: PIN_LABEL, locationType: 'pin', ...(isInMall(center, mall) ? { mall } : {}) })
   }
 
   function handleCancelMove() {
@@ -93,7 +95,7 @@ export default function LocationPicker({ value, onChange }) {
     return (
       <div className="flex flex-col gap-3 rounded-2xl border-2 border-plum/25 bg-candy-pink-soft/60 p-3">
         <span className="text-sm font-bold text-plum">Drag the map until the pin is where you'll be.</span>
-        <PinMap center={value} onMove={handleMove} />
+        <PinMap center={value} outline={movedFrom.mall?.outline} onMove={handleMove} />
         <div className="grid grid-cols-2 gap-3">
           <button type="button" onClick={handleCancelMove} className="soft-button min-h-11 rounded-full bg-white px-3 text-sm font-extrabold text-plum">Cancel</button>
           <button type="button" onClick={handleDoneMoving} className="soft-button min-h-11 rounded-full bg-candy-mint px-3 text-sm font-extrabold text-plum">Use this spot</button>
@@ -118,7 +120,7 @@ export default function LocationPicker({ value, onChange }) {
           <span key={warning} role="alert" className="block rounded-xl bg-candy-butter px-3 py-2 text-xs font-bold text-plum">⚠️ {warning}</span>
         ))}
         {value.isBig && <span className="block rounded-xl bg-candy-butter px-3 py-2 text-xs font-bold text-plum">This is a big area and the pin is only its middle. Move the pin to where you'll be.</span>}
-        <PinMap center={value} accuracyM={isGps ? value.accuracyM : null} />
+        <PinMap center={value} accuracyM={isGps ? value.accuracyM : null} outline={value.mall?.outline} />
         <span className="block text-xs font-semibold text-plum/70">Distances are measured from this pin.</span>
         <div className="flex flex-wrap items-center gap-2.5">
           <button type="button" onClick={() => setMovedFrom(value)} className="soft-button min-h-10 rounded-full bg-candy-mint px-3.5 text-xs font-extrabold text-plum">Move the pin</button>
@@ -171,6 +173,8 @@ export default function LocationPicker({ value, onChange }) {
       >
         {isLocating ? 'Finding your exact spot…' : '📍 Use my current location'}
       </button>
+
+      <p className="px-1 text-xs font-semibold text-plum/70">In a mall? Type its name and you can search only inside it.</p>
 
       {error && <p className="text-sm font-semibold text-rose-500">{error}</p>}
 

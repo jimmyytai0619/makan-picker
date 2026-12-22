@@ -37,7 +37,7 @@ function prefersReducedMotion() {
  *
  * @param {{ placeLabel?: string, radiusKm?: number, onCancel?: () => void }} props
  */
-export default function LoadingScreen({ placeLabel, radiusKm, onCancel, onUsePrevious, previousLabel }) {
+export default function LoadingScreen({ placeLabel, radiusKm, mallName, onCancel, onUsePrevious, previousLabel }) {
   // --- Time: re-render 4× a second so the message and bar move ---
   const [startedAt] = useState(() => Date.now())
   const [now, setNow] = useState(startedAt)
@@ -130,7 +130,7 @@ export default function LoadingScreen({ placeLabel, radiusKm, onCancel, onUsePre
 
       {placeLabel && (
         <p className="-mt-1 text-xs font-bold text-plum/70">
-          {placeLabel} · within {radiusKm} km
+          {mallName ? `Only inside ${mallName}` : `${placeLabel} · within ${radiusKm} km`}
         </p>
       )}
 

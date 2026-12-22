@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import PixelFood from '../components/PixelFood'
 import LocationPicker from '../components/LocationPicker'
 import { shortPlaceLabel } from '../utils/address'
+import { MALL_MODES } from '../utils/mall'
 
 const PLAY_STYLES = [
   { id: 'swipe', emoji: '👆', label: 'Swipe', hint: 'Yum or nope, then see your picks', tint: 'bg-candy-butter' },
@@ -47,13 +48,14 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
   const [source, setSource] = useState(initialFilters.source)
   const [location, setLocation] = useState(initialFilters.location)
   const [maxDistanceKm, setMaxDistanceKm] = useState(initialFilters.maxDistanceKm)
+  const [mallMode, setMallMode] = useState(initialFilters.mallMode ?? 'only')
   const [cuisineKeyword, setCuisineKeyword] = useState(initialFilters.cuisineKeyword)
   const [hideClosed, setHideClosed] = useState(initialFilters.hideClosed)
 
   const [avoidRecent, setAvoidRecent] = useState(initialFilters.avoidRecent ?? false)
   useEffect(() => {
-    onFiltersChange?.({ playStyle, source, location, maxDistanceKm, cuisineKeyword, hideClosed, avoidRecent })
-  }, [playStyle, source, location, maxDistanceKm, cuisineKeyword, hideClosed, avoidRecent, onFiltersChange])
+    onFiltersChange?.({ playStyle, source, location, maxDistanceKm, mallMode, cuisineKeyword, hideClosed, avoidRecent })
+  }, [playStyle, source, location, maxDistanceKm, mallMode, cuisineKeyword, hideClosed, avoidRecent, onFiltersChange])
 
   // The toy's food idea was tapped: put it in the craving box and show that it's there.
   const cravingRef = useRef(null)
@@ -66,13 +68,14 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
   }, [ideaToUse]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const isNearby = source === 'nearby'
+  const mall = location?.mall
   const canSearch = !isSearching && (isNearby ? location !== null : savedCount > 0)
   const searchHint = isNearby && !location ? 'Tap a location result above to enable this button.' : !isNearby && savedCount === 0 ? 'Add a cafe in My Cafes first, or switch to Nearby.' : null
 
   function handleSubmit(event) {
     event.preventDefault()
     if (!canSearch) return
-    onSearch({ playStyle, source, location, maxDistanceKm, cuisineKeyword, hideClosed, avoidRecent })
+    onSearch({ playStyle, source, location, maxDistanceKm, mallMode, cuisineKeyword, hideClosed, avoidRecent })
   }
 
   const submitLabel = isSearching
@@ -150,7 +153,28 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
               <LocationPicker value={location} onChange={setLocation} />
             </div>
 
-            <label className="flex flex-col gap-2">
+            {mall && (
+              <div className="flex flex-col gap-2" role="group" aria-label={`Where to look around ${mall.name}`}>
+                <span className="text-base font-black text-plum">Inside {mall.name}, or around it?</span>
+                <div className="grid grid-cols-3 gap-2">
+                  {MALL_MODES.map(({ id, label }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={mallMode === id}
+                      onClick={() => setMallMode(id)}
+                      className={`min-h-12 rounded-2xl border-2 border-plum px-1.5 py-2 text-sm leading-tight font-extrabold transition active:scale-95 ${mallMode === id ? 'bg-candy-pink-deep text-white' : 'bg-white text-plum hover:bg-cream'}`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {mallMode === 'only' && <span className="px-1 text-xs text-plum/70">The free map doesn't list every shop in a mall, so some will be missing.</span>}
+              </div>
+            )}
+
+            {/* Inside a mall the walls are the limit, not a distance. */}
+            {!(mall && mallMode === 'only') && <label className="flex flex-col gap-2">
               <span className="flex items-baseline justify-between text-base font-black text-plum">
                 How far?
                 <span className="rounded-full border-2 border-plum bg-candy-butter px-2.5 py-0.5 text-sm text-plum">{maxDistanceKm} km</span>
@@ -169,7 +193,7 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
                 <span>1 km</span>
                 <span>10 km</span>
               </span>
-            </label>
+            </label>}
           </>
         ) : (
           <p className="rounded-2xl bg-candy-pink-soft/60 p-3 text-sm font-semibold text-plum/80">
@@ -218,7 +242,7 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
             <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl px-1 py-2">
               <span>
                 <span className="block font-extrabold text-plum">Hide places scheduled closed</span>
-                <span className="block text-xs text-plum/70">Based on listed hours in Malaysia time. Unknown hours stay.</span>
+                <span className="block text-xs text-plum/70">Based on listed hours in Malaysia time. Unknown hours stay, unless their mall is closed.</span>
               </span>
               <input type="checkbox" role="switch" checked={hideClosed} onChange={(e) => setHideClosed(e.target.checked)} className="candy-switch" />
             </label>

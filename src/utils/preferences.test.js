@@ -3,7 +3,7 @@ import { cleanFilters, loadPreviousSearch, readStored, writeStored, validPlaces,
 
 afterEach(() => vi.unstubAllGlobals())
 const place = id => ({ id, name: `Cafe ${id}`, category: 'cafe' })
-const filters = { location: { lat: 3.1, lng: 101.7, label: 'Cheras' }, source: 'nearby', maxDistanceKm: 5, playStyle: 'roulette', cuisineKeyword: 'mamak', hideClosed: true, avoidRecent: true }
+const filters = { location: { lat: 3.1, lng: 101.7, label: 'Cheras' }, source: 'nearby', maxDistanceKm: 5, mallMode: 'both', playStyle: 'roulette', cuisineKeyword: 'mamak', hideClosed: true, avoidRecent: true }
 
 function storage(raw) {
   vi.stubGlobal('localStorage', { getItem: vi.fn(() => raw), setItem: vi.fn() })
@@ -11,6 +11,14 @@ function storage(raw) {
 
 describe('remembered preferences', () => {
   it('restores the selected area and all filters', () => { expect(cleanFilters(filters)).toEqual(filters) })
+  it('keeps the mall that was chosen, but never a broken outline', () => {
+    const mall = { name: 'Big Mall', hours: null, outline: [[[101.7, 3.1], [101.701, 3.1], [101.701, 3.101], [101.7, 3.1]]] }
+    const location = { lat: 3.1, lng: 101.7, label: 'Big Mall', mall }
+    expect(cleanFilters({ location }).location.mall).toEqual(mall)
+    expect(cleanFilters({ location: { ...location, mall: { ...mall, outline: [[['x', 3]]] } } }).location).toEqual({ lat: 3.1, lng: 101.7, label: 'Big Mall' })
+    expect(cleanFilters({ mallMode: 'outside' }).mallMode).toBe('outside')
+    expect(cleanFilters({ mallMode: 'junk' }).mallMode).toBe('only')
+  })
   it('rejects invalid coordinates and out-of-range distances', () => {
     expect(cleanFilters({ location: { lat: 91, lng: 0, label: 'bad' }, maxDistanceKm: 100, source: 'bad' })).toMatchObject({ location: null, maxDistanceKm: 3, source: 'nearby' })
     expect(cleanFilters(null).location).toBeNull()
