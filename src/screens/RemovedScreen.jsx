@@ -1,3 +1,4 @@
+import { FoodTile } from '../components/PixelFood'
 import { categoryStyle } from '../data/categories'
 import { formatTimeAgo } from '../utils/format'
 
@@ -32,12 +33,9 @@ export default function RemovedScreen({ removed, onRestore, onBack }) {
       ) : (
         <ul className="flex flex-col gap-3">
           {removed.map((entry) => {
-            const style = categoryStyle(entry.category)
             return (
               <li key={entry.id} className="row flex items-center gap-3 rounded-3xl bg-white p-3">
-                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-2 border-plum text-2xl opacity-60 ${style.bg}`}>
-                  {style.emoji}
-                </span>
+                <FoodTile look={categoryStyle(entry.category)} className="opacity-60" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-extrabold text-plum/70 line-through decoration-candy-pink/50">
                     {entry.name}

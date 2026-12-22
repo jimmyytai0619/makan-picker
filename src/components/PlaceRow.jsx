@@ -1,4 +1,5 @@
 import { usePlaceAddress } from '../hooks/usePlaceAddress'
+import { FoodTile } from './PixelFood'
 import { placeLook } from '../data/dishes'
 import { formatDistance } from '../utils/format'
 
@@ -21,11 +22,7 @@ export default function PlaceRow({ place, onOpen, onRemove }) {
   return (
     <li className="row flex items-center gap-3 rounded-3xl bg-white p-3">
       <button type="button" onClick={() => onOpen(place)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <span
-          className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 border-plum text-3xl ${style.bg}`}
-        >
-          {style.emoji}
-        </span>
+        <FoodTile look={style} />
         <span className="min-w-0">
           <span className="block truncate font-extrabold text-plum">{place.name}</span>
           <span className="block truncate text-xs text-plum/70">{subtitle}</span>

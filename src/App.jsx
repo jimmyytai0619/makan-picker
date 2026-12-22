@@ -433,6 +433,7 @@ export default function App() {
     <div className="relative min-h-dvh overflow-x-clip bg-[#fff3f6] font-sans text-plum">
       {/* max-w-md keeps it phone-sized even on your Mac's big screen */}
       <div className="awning absolute inset-x-0 top-0" aria-hidden="true" />
+      <div className="skyline absolute inset-x-0 bottom-0" aria-hidden="true" />
       <main className="relative mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pb-6 pt-10">
         <header>
           {showTabs && screen !== SCREENS.FILTER ? (
@@ -506,13 +507,13 @@ export default function App() {
         {renderScreen()}
 
         {/* Required by OpenStreetMap's licence (ODbL) */}
-        <footer className="text-center text-xs font-semibold text-plum/70">
+        <footer className="text-center text-xs font-semibold text-plum">
           Map data ©{' '}
           <a
             href="https://www.openstreetmap.org/copyright"
             target="_blank"
             rel="noreferrer"
-            className="font-bold text-plum/70 hover:text-candy-pink"
+            className="font-bold text-plum hover:text-candy-pink-deep"
           >
             OpenStreetMap contributors
           </a>
@@ -522,12 +523,12 @@ export default function App() {
             href="https://www.geoapify.com/"
             target="_blank"
             rel="noreferrer"
-            className="font-bold text-plum/70 hover:text-candy-pink"
+            className="font-bold text-plum hover:text-candy-pink-deep"
           >
             Geoapify
           </a>
           {' · '}
-          <a href="/privacy.html" className="font-bold text-plum/70 hover:text-candy-pink">
+          <a href="/privacy.html" className="font-bold text-plum hover:text-candy-pink-deep">
             Privacy
           </a>
         </footer>

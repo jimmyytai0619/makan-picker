@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { LcdBowl } from '../components/PixelBowl'
+import { FoodTile } from '../components/PixelFood'
 import { placeLook } from '../data/dishes'
 import { formatTimeAgo } from '../utils/format'
 
@@ -64,14 +65,11 @@ export default function LibraryScreen({ signedIn = false, picks = [], favourites
       ) : (
         <ul className="flex flex-col gap-3">
           {places.map((place) => {
-            const look = placeLook(place)
             const isFavourite = favouriteIds.has(place.id)
             return (
               <li key={place.id} className="row flex items-center gap-3 rounded-3xl bg-white p-3">
                 <button onClick={() => onOpen(place)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                  <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 border-plum text-3xl ${look.bg}`} aria-hidden="true">
-                    {look.emoji}
-                  </span>
+                  <FoodTile look={placeLook(place)} />
                   <span className="min-w-0">
                     <span className="block font-extrabold [overflow-wrap:anywhere]">{place.name}</span>
                     <span className="block text-xs text-plum/70">{rowNote(place)}</span>

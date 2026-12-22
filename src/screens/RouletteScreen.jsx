@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Confetti from '../components/Confetti'
+import PixelBowl from '../components/PixelBowl'
 import EmptyResults from '../components/EmptyResults'
 import { isLabelUpsideDown, pocketAngle, pocketColor, SPIN_DURATION_MS, targetRotation, wheelLabels } from '../utils/roulette'
 
 // The wheel is drawn in SVG, in a 200 × 200 box with (0, 0) in the middle.
 const RIM_RADIUS = 97 // pink outer ring
 const POCKET_RADIUS = 86 // pastel pockets
-const HUB_RADIUS = 20 // white centre (the smiley sits on top of it)
+const HUB_RADIUS = 20 // white centre (the bowl sits on top of it)
 const LIGHT_COUNT = 16 // little dots around the rim
 
 const POCKET_FILL = {
@@ -160,13 +161,15 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onSk
             role="img"
             aria-label={`Roulette wheel with ${count} places`}
           >
-            {/* Pink rim with little lights */}
+            {/* Pink rim with little lights that blink while it spins */}
+            <g>
             <circle r={RIM_RADIUS + 1.5} fill="#e8487f" stroke={LABEL_COLOR} strokeWidth="1.8" />
             
             {Array.from({ length: LIGHT_COUNT }, (_, i) => {
               const [x, y] = pointAt((RIM_RADIUS + POCKET_RADIUS) / 2, (i * 360) / LIGHT_COUNT)
-              return <circle key={i} cx={x} cy={y} r="2.3" fill={i % 2 === 0 ? 'white' : '#ffd66b'} />
+              return <circle key={i} cx={x} cy={y} r="2.3" fill={i % 2 === 0 ? 'white' : '#ffd66b'} className={isSpinning ? 'wheel-light' : undefined} />
             })}
+            </g>
 
             {/* Pockets */}
             {count === 1 ? (
@@ -222,10 +225,10 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onSk
             <circle r={HUB_RADIUS + 3} fill="white" stroke={LABEL_COLOR} strokeWidth="1.8" />
           </svg>
 
-          {/* ---- The smiley in the middle (does NOT spin, so it stays upright) ---- */}
+          {/* ---- The bowl in the middle (does NOT spin, so it stays upright) ---- */}
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden="true">
-            <span className={`text-[2.6rem] leading-none ${hasLanded ? 'animate-pop' : ''}`}>
-              {isSpinning ? '🤤' : hasLanded ? '😍' : '😋'}
+            <span className={`w-[15%] [--lcd-ink-light:var(--color-candy-pink)] [--lcd-ink:var(--color-plum)] ${hasLanded ? 'animate-pixel-hop motion-reduce:animate-none' : ''}`}>
+              <PixelBowl mood={isSpinning ? 'blink' : hasLanded ? 'happy' : 'normal'} />
             </span>
           </div>
 

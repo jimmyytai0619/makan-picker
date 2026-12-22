@@ -1,23 +1,23 @@
 import { expect, it } from 'vitest'
 import { placeLook } from './dishes'
 
-const emoji = (name, cuisine = null, category = 'restaurant') => placeLook({ name, cuisine, category }).emoji
+const food = (name, cuisine = null, category = 'restaurant') => placeLook({ name, cuisine, category }).food
 
 it('draws the dish in the name, then the cuisine, then the kind of place', () => {
-  expect(emoji('Satay Kajang', 'malaysian')).toBe('🍢')
-  expect(emoji('Village Park Nasi Lemak')).toBe('🍛')
-  expect(emoji('Hakka Mee Corner')).toBe('🍜')
-  expect(emoji('好好吃点心')).toBe('🥟')
-  expect(emoji('Ah Hock', 'bubble_tea', 'cafe')).toBe('🧋')
-  expect(emoji('Ah Hock', 'chinese, noodle')).toBe('🍜')
-  expect(emoji('Ah Hock')).toBe('🍛')
-  expect(emoji('Ah Hock', null, 'cafe')).toBe('☕')
+  expect(food('Satay Kajang', 'malaysian')).toBe('satay')
+  expect(food('Village Park Nasi Lemak')).toBe('rice')
+  expect(food('Hakka Mee Corner')).toBe('noodles')
+  expect(food('好好吃点心')).toBe('dimsum')
+  expect(food('Ah Hock', 'bubble_tea', 'cafe')).toBe('boba')
+  expect(food('Ah Hock', 'chinese, noodle')).toBe('noodles')
+  expect(food('Ah Hock')).toBe('rice')
+  expect(food('Ah Hock', null, 'cafe')).toBe('kopi')
 })
 
 it('matches whole words, and leaves exact kinds of places alone', () => {
-  expect(emoji('Meera Fishmonger Grillade')).toBe('🍛') // not mee, fish or grill
-  expect(emoji('Roti Boy', null, 'bakery')).toBe('🥐')
-  expect(placeLook({ name: 'Nasi Mixue', category: 'saved' }).emoji).toBe('💖')
+  expect(food('Meera Fishmonger Grillade')).toBe('rice') // not mee, fish or grill
+  expect(food('Roti Boy', null, 'bakery')).toBe('bread')
+  expect(placeLook({ name: 'Nasi Mixue', category: 'saved' }).food).toBe('heart')
 })
 
 it('keeps the label the map gives', () => {

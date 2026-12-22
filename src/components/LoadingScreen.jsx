@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import PixelBowl from './PixelBowl'
+import PixelFood from './PixelFood'
 import { fakeProgress, loadingMessage } from '../utils/loading'
 
-const SNACKS = ['🍗', '🧋', '🥟', '🍩', '🍜', '🍢', '🍤', '🥭', '🍡', '🧁']
+const SNACKS = ['chicken', 'boba', 'dimsum', 'burger', 'noodles', 'satay', 'sushi', 'iceCream', 'roti', 'cake']
 const SPAWN_EVERY_MS = 650
 const PROGRESS_BLOCKS = 12
 const MAX_FALLING = 8 // never too many at once (keeps it easy on old phones)
@@ -66,7 +67,7 @@ export default function LoadingScreen({ placeLabel, radiusKm, onCancel, onUsePre
               ...prev,
               {
                 id: nextId.current++,
-                emoji: SNACKS[Math.floor(Math.random() * SNACKS.length)],
+                food: SNACKS[Math.floor(Math.random() * SNACKS.length)],
                 left: 5 + Math.random() * 80, // % from the left
                 duration: 2800 + Math.random() * 1800, // ms to fall
               },
@@ -150,10 +151,10 @@ export default function LoadingScreen({ placeLabel, radiusKm, onCancel, onUsePre
               key={snack.id}
               onPointerDown={(event) => catchSnack(snack, event)}
               onAnimationEnd={() => removeSnack(snack.id)} // reached the bottom: missed
-              className="absolute top-0 cursor-pointer p-2 text-4xl"
+              className="absolute top-0 cursor-pointer p-2"
               style={{ left: `${snack.left}%`, animation: `fall ${snack.duration}ms linear forwards` }}
             >
-              {snack.emoji}
+              <PixelFood name={snack.food} className="w-11" />
             </span>
           ))}
 

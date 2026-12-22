@@ -2,6 +2,7 @@ import { useOpeningStatus } from '../hooks/useOpeningStatus'
 import { formatPriceLevel } from '../models'
 import { usePlaceAddress } from '../hooks/usePlaceAddress'
 import { googleMapsPlaceUrl, googleMapsReviewsUrl, safeWebsiteUrl } from '../utils/address'
+import PixelFood from './PixelFood'
 import { placeLook } from '../data/dishes'
 import { formatDistance } from '../utils/format'
 
@@ -11,7 +12,7 @@ const chip = 'rounded-full px-3 py-1 text-xs font-extrabold'
 const linkPill = 'inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-extrabold transition active:scale-95'
 
 /**
- * Shows one place: its kind of food on a plate, the name, where it is,
+ * Shows one place: its kind of food on a stall table, the name, where it is,
  * little info chips and link pills. Every field except name can be missing.
  *
  * `minHeight` (swipe stack only) makes every card in the stack the same height.
@@ -49,7 +50,7 @@ export default function RestaurantCard({ restaurant, minHeight }) {
         <img src={photoUrl} alt={name} className="aspect-video w-full bg-gray-200 object-cover" />
       ) : (
         <div className={`relative flex h-36 w-full items-center justify-center border-b-3 border-plum ${style.bg}`}>
-          <Plate emoji={style.emoji} />
+          <FoodTable food={style.food} />
           <span className={`absolute bottom-2.5 left-3 ${chip} border-2 border-plum bg-white text-plum`}>{style.label}</span>
           {isSaved && <span className={`absolute top-2.5 right-3 ${chip} border-2 border-plum bg-white text-candy-pink-deep`}>💖 In your list</span>}
         </div>
@@ -113,20 +114,18 @@ export default function RestaurantCard({ restaurant, minHeight }) {
   )
 }
 
-/** The food on a plate, with a fork and a spoon. */
-function Plate({ emoji }) {
+// Nobody puts chilli sauce on these.
+const NO_SAUCE = new Set(['kopi', 'boba', 'iceCream', 'cake', 'bread', 'cendol', 'heart'])
+
+/** The food on a stall table with a checked cloth. It hops when the card arrives. */
+function FoodTable({ food }) {
   return (
-    <span className="flex items-center gap-3" aria-hidden="true">
-      <svg viewBox="0 0 16 80" className="h-20 w-4" fill="none" stroke="var(--color-plum)" strokeWidth="3" strokeLinecap="round">
-        <path d="M3 4v14a5 5 0 0 0 10 0V4M8 4v72" />
-      </svg>
-      <span className="flex h-28 w-28 items-center justify-center rounded-full border-3 border-plum bg-white shadow-[0_4px_0_var(--color-plum)]">
-        <span className="flex h-21 w-21 items-center justify-center rounded-full border-2 border-plum/20 text-5xl leading-none">{emoji}</span>
+    <span className="contents" aria-hidden="true">
+      <span className="checked-cloth absolute inset-x-0 bottom-0 h-14 border-t-3 border-plum" />
+      {!NO_SAUCE.has(food) && <PixelFood name="sauce" className="absolute right-[9%] bottom-8 w-14" />}
+      <span className="relative mt-1 animate-pixel-hop motion-reduce:animate-none">
+        <PixelFood name={food} className="w-28" />
       </span>
-      <svg viewBox="0 0 16 80" className="h-20 w-4" fill="white" stroke="var(--color-plum)" strokeWidth="3" strokeLinecap="round">
-        <path d="M8 26v50" />
-        <ellipse cx="8" cy="15" rx="6" ry="11" />
-      </svg>
     </span>
   )
 }

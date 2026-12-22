@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import PixelBowl from './PixelBowl'
+import PixelFood from './PixelFood'
 
 // What the toy says (short enough for its little screen), and the craving to look for.
 const IDEAS = [
@@ -57,6 +58,7 @@ export default function HeroBowl({ onIdea }) {
   const message = phase === 'thinking' ? 'Hmm...' : phase === 'done' ? idea.say : 'Hungry? Tap!'
 
   return (
+    <div className="relative">
     <button
       type="button"
       onClick={handleTap}
@@ -92,5 +94,20 @@ export default function HeroBowl({ onIdea }) {
         </span>
       </span>
     </button>
+      <Friend key={`left-${taps}`} name="boba" side="left-0" hops={taps > 0} />
+      <Friend key={`right-${taps}`} name="pau" side="right-0" hops={taps > 0} delay={120} />
+    </div>
+  )
+}
+
+/** A friend standing next to the toy. It hops when the toy is tapped (key= restarts the hop). */
+function Friend({ name, side, hops, delay = 0 }) {
+  return (
+    <span
+      className={`pointer-events-none absolute -bottom-1.5 hidden min-[360px]:block ${side} ${hops ? 'animate-pixel-hop motion-reduce:animate-none' : ''}`}
+      style={{ animationDelay: `${delay}ms` }}
+    >
+      <PixelFood name={name} className="w-9 min-[390px]:w-12" />
+    </span>
   )
 }

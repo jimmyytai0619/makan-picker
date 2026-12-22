@@ -279,6 +279,35 @@ body {
   border-color: var(--color-plum);
 }
 
+/* The checked tablecloth on the cards */
+.checked-cloth {
+  background: conic-gradient(#ffb8cc 25%, white 0 50%, #ffb8cc 0 75%, white 0) 0 0 / 28px 28px;
+}
+
+/* Lights around the wheel: they only run while it spins */
+.wheel-light {
+  animation: wheel-light 400ms steps(1) infinite;
+}
+.wheel-light:nth-of-type(even) {
+  animation-delay: -200ms;
+}
+@keyframes wheel-light {
+  50% {
+    fill: var(--color-plum);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wheel-light {
+    animation: none;
+  }
+}
+
+/* Kuala Lumpur along the bottom of the page, behind everything */
+.skyline {
+  height: 96px;
+  background: url("/skyline.svg") repeat-x center bottom / 384px 96px;
+}
+
 /* The hawker stall awning across the top: one pink and one white flap, repeated */
 .awning {
   height: 27px;

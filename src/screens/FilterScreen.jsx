@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import PixelFood from '../components/PixelFood'
 import LocationPicker from '../components/LocationPicker'
 import { shortPlaceLabel } from '../utils/address'
 
@@ -9,12 +10,12 @@ const PLAY_STYLES = [
 
 // One tap adds (or removes) a craving in the text box.
 const QUICK_CRAVINGS = [
-  ['nasi lemak', '🍛'],
-  ['mamak', '🫓'],
-  ['laksa', '🍜'],
-  ['dim sum', '🥟'],
-  ['bubble tea', '🧋'],
-  ['western', '🥩'],
+  ['nasi lemak', 'rice'],
+  ['mamak', 'roti'],
+  ['laksa', 'noodles'],
+  ['dim sum', 'dimsum'],
+  ['bubble tea', 'boba'],
+  ['western', 'steak'],
 ]
 
 const cravingList = (text) => text.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean)
@@ -193,7 +194,7 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
           <span className="px-1 text-xs text-plum/70">Separate with commas. Matches any of them.</span>
         </label>
         <div className="-mt-3 flex flex-wrap gap-2" role="group" aria-label="Quick cravings">
-          {QUICK_CRAVINGS.map(([food, emoji]) => {
+          {QUICK_CRAVINGS.map(([food, drawing]) => {
             const isOn = cravingList(cuisineKeyword).includes(food)
             return (
               <button
@@ -201,11 +202,11 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
                 type="button"
                 aria-pressed={isOn}
                 onClick={() => setCuisineKeyword(toggleCraving(cuisineKeyword, food))}
-                className={`min-h-10 rounded-full border-2 px-3 text-sm font-bold transition active:scale-95 ${
+                className={`flex min-h-10 items-center gap-1.5 rounded-full border-2 pr-3 pl-2 text-sm font-bold transition active:scale-95 ${
                   isOn ? 'border-plum bg-candy-pink-deep text-white' : 'border-plum/25 bg-cream text-plum/80 hover:border-plum/60'
                 }`}
               >
-                <span aria-hidden="true">{emoji} </span>
+                <PixelFood name={drawing} className="w-6" />
                 {food}
               </button>
             )
