@@ -14,16 +14,18 @@
     <td><img src="docs/screenshots/3-swipe.jpg" width="200" alt="Swipe cards for nearby restaurants"></td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/4-spin-button.jpg" width="200" alt="After 2 likes, a Spin my picks button appears with confetti"></td>
-    <td><img src="docs/screenshots/5-roulette.jpg" width="200" alt="Pastel roulette wheel with every name the right way up"></td>
-    <td><img src="docs/screenshots/6-result.jpg" width="200" alt="The winner, with Google Maps and Waze buttons"></td>
+    <td><img src="docs/screenshots/4-spin-button.jpg" width="200" alt="After 2 likes, a Spin button appears at the top with confetti"></td>
+    <td><img src="docs/screenshots/5-roulette.jpg" width="200" alt="Pastel roulette wheel, with a Not this one button to take the winner off"></td>
+    <td><img src="docs/screenshots/6-result.jpg" width="200" alt="The winner, with Google Maps, Waze and Share buttons"></td>
   </tr>
 </table>
 
 ## Features
 
 - **Two ways to decide:** 👆 **Swipe** (Tinder style: right = yum, left = nope) or 🎡 **Roulette** over every place nearby
-- **Spin your picks:** after 2 likes, a *Spin my picks* button appears (with confetti) so the wheel chooses between them
+- **Spin your picks:** after 2 likes, a *Spin* button appears (with confetti) so the wheel chooses between them
+- **Not this one:** take the winner off the wheel and spin again; *Put it back* undoes it
+- **Share:** send the winner with its map pin, or ask friends to choose from your picks
 - **Real places near you:** type an area or use GPS; cafes, restaurants, fast food, bakeries and bubble tea from OpenStreetMap
 - **Useful cards:** distance, address (or nearest road), cuisine, scheduled open / closed (Malaysia time), an exact coordinate pin plus a separate review search in Google Maps
 - **Go there:** one tap opens directions in Google Maps or Waze

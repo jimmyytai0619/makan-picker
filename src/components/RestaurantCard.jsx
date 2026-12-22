@@ -2,7 +2,8 @@ import { useOpeningStatus } from '../hooks/useOpeningStatus'
 import { formatPriceLevel } from '../models'
 import { usePlaceAddress } from '../hooks/usePlaceAddress'
 import { googleMapsPlaceUrl, googleMapsReviewsUrl, safeWebsiteUrl } from '../utils/address'
-import { categoryStyle } from '../data/categories'
+import PixelFood from './PixelFood'
+import { placeLook } from '../data/dishes'
 import { formatDistance } from '../utils/format'
 
 const PLATFORM_LABELS = { instagram: 'Instagram', xhs: 'XHS', other: 'saved' }
@@ -11,7 +12,7 @@ const chip = 'rounded-full px-3 py-1 text-xs font-extrabold'
 const linkPill = 'inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-extrabold transition active:scale-95'
 
 /**
- * Shows one place: a big emoji on a pastel background, the name, where it is,
+ * Shows one place: its kind of food on a stall table, the name, where it is,
  * little info chips and link pills. Every field except name can be missing.
  *
  * `minHeight` (swipe stack only) makes every card in the stack the same height.
@@ -34,7 +35,7 @@ export default function RestaurantCard({ restaurant, minHeight }) {
     website,
   } = restaurant
   const openStatus = useOpeningStatus(restaurant)
-  const style = categoryStyle(category)
+  const style = placeLook(restaurant)
 
   // Real address from OSM, or the nearest road looked up from the map point.
   const placeAddress = usePlaceAddress(restaurant)
@@ -48,12 +49,10 @@ export default function RestaurantCard({ restaurant, minHeight }) {
       {photoUrl ? (
         <img src={photoUrl} alt={name} className="aspect-video w-full bg-gray-200 object-cover" />
       ) : (
-        <div className={`relative flex aspect-[16/10] w-full items-center justify-center ${style.bg}`}>
-          <span className="animate-float text-8xl drop-shadow-sm motion-reduce:animate-none" aria-hidden="true">
-            {style.emoji}
-          </span>
-          <span className={`absolute bottom-3 left-3 ${chip} bg-white/80 text-plum/70`}>{style.label}</span>
-          {isSaved && <span className={`absolute bottom-3 right-3 ${chip} bg-white/90 text-candy-pink`}>💖 In your list</span>}
+        <div className={`relative flex h-36 w-full items-center justify-center border-b-3 border-plum ${style.bg}`}>
+          <FoodTable food={style.food} />
+          <span className={`absolute bottom-2.5 left-3 ${chip} border-2 border-plum bg-white text-plum`}>{style.label}</span>
+          {isSaved && <span className={`absolute top-2.5 right-3 ${chip} border-2 border-plum bg-white text-candy-pink-deep`}>💖 In your list</span>}
         </div>
       )}
 
@@ -84,8 +83,6 @@ export default function RestaurantCard({ restaurant, minHeight }) {
           )}
         </div>
 
-        <p className="text-xs text-plum/70">{category === 'saved' ? 'Saved by you; location and hours are unverified.' : 'OpenStreetMap details may be outdated. Hours are a schedule estimate in Malaysia time; confirm before travelling.'}</p>
-
         {openingHours && <p className="text-xs font-semibold text-plum/70">🕒 {openingHours}</p>}
 
         {/* Link pills: Google has the photos and reviews that OpenStreetMap doesn't */}
@@ -110,7 +107,25 @@ export default function RestaurantCard({ restaurant, minHeight }) {
             </a>
           )}
         </div>
+
+        <p className="text-xs text-plum/70">{category === 'saved' ? 'Saved by you; location and hours are unverified.' : 'Map details may be outdated, and hours are an estimate. Check before you go.'}</p>
       </div>
     </article>
+  )
+}
+
+// Nobody puts chilli sauce on these.
+const NO_SAUCE = new Set(['kopi', 'boba', 'iceCream', 'cake', 'bread', 'cendol', 'heart'])
+
+/** The food on a stall table with a checked cloth. It hops when the card arrives. */
+function FoodTable({ food }) {
+  return (
+    <span className="contents" aria-hidden="true">
+      <span className="checked-cloth absolute inset-x-0 bottom-0 h-14 border-t-3 border-plum" />
+      {!NO_SAUCE.has(food) && <PixelFood name="sauce" className="absolute right-[9%] bottom-8 w-14" />}
+      <span className="relative mt-1 animate-pixel-hop motion-reduce:animate-none">
+        <PixelFood name={food} className="w-28" />
+      </span>
+    </span>
   )
 }

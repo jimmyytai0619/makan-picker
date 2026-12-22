@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import PixelBowl from './PixelBowl'
+import PixelFood from './PixelFood'
 import { fakeProgress, loadingMessage } from '../utils/loading'
 
-const SNACKS = ['🍗', '🧋', '🥟', '🍩', '🍜', '🍢', '🍤', '🥭', '🍡', '🧁']
+const SNACKS = ['chicken', 'boba', 'dimsum', 'burger', 'noodles', 'satay', 'sushi', 'iceCream', 'roti', 'cake']
 const SPAWN_EVERY_MS = 650
+const PROGRESS_BLOCKS = 12
 const MAX_FALLING = 8 // never too many at once (keeps it easy on old phones)
 const BEST_KEY = 'makan-picker:best-catch'
 
@@ -22,14 +25,14 @@ function saveBest(score) {
   }
 }
 
-/** People who turn on "Reduce motion" get the bowl + messages, without falling snacks. */
+/** People who turn on "Reduce motion" get the toy + messages, without falling snacks. */
 function prefersReducedMotion() {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 }
 
 /**
  * Shown while the free map server searches (it can take up to ~30 s).
- * Top: a bouncing noodle bowl, funny messages and a progress bar.
+ * Top: the toy, with funny messages and a progress bar on its screen.
  * Bottom: a tiny game — tap the falling snacks to catch them.
  *
  * @param {{ placeLabel?: string, radiusKm?: number, onCancel?: () => void }} props
@@ -64,7 +67,7 @@ export default function LoadingScreen({ placeLabel, radiusKm, onCancel, onUsePre
               ...prev,
               {
                 id: nextId.current++,
-                emoji: SNACKS[Math.floor(Math.random() * SNACKS.length)],
+                food: SNACKS[Math.floor(Math.random() * SNACKS.length)],
                 left: 5 + Math.random() * 80, // % from the left
                 duration: 2800 + Math.random() * 1800, // ms to fall
               },
@@ -105,32 +108,24 @@ export default function LoadingScreen({ placeLabel, radiusKm, onCancel, onUsePre
 
   return (
     <div className="flex flex-1 flex-col items-center gap-4 text-center">
-      {/* The bowl, with steam rising */}
-      <div className="relative mt-2" aria-hidden="true">
-        <div className="absolute -top-6 left-1/2 flex -translate-x-1/2 gap-2 text-2xl font-black text-plum/25">
-          {[0, 400, 800].map((delay) => (
-            <span key={delay} className="animate-steam motion-reduce:hidden" style={{ animationDelay: `${delay}ms` }}>
-              ~
-            </span>
-          ))}
+      {/* The home page's toy, "thinking" */}
+      <div className="w-full max-w-[16rem] rounded-[2rem] border-3 border-plum bg-candy-pink p-3 shadow-[0_6px_0_var(--color-plum)]">
+        <div className="lcd rounded-2xl px-3 pt-3 pb-3.5 text-[var(--lcd-ink)]">
+          <div className="mx-auto w-24 animate-float motion-reduce:animate-none">
+            <PixelBowl mood={Math.floor(elapsed / 1000) % 4 === 3 ? 'blink' : 'normal'} />
+          </div>
+          {/* role="status": screen readers read the new message out loud.
+              Room for 2 lines, so the page doesn't jump when the message changes. */}
+          <p role="status" aria-live="polite" className="mt-2 flex min-h-11 items-center justify-center text-base leading-snug font-black">
+            {loadingMessage(elapsed)}
+          </p>
+          {/* Pretend progress, in chunky LCD blocks */}
+          <div className="mt-2 flex gap-1" aria-hidden="true">
+            {Array.from({ length: PROGRESS_BLOCKS }, (_, i) => (
+              <span key={i} className={`h-3 flex-1 border border-[var(--lcd-ink)] ${i < (progress / 100) * PROGRESS_BLOCKS ? 'bg-[var(--lcd-ink)]' : ''}`} />
+            ))}
+          </div>
         </div>
-        <span className="block animate-float text-7xl motion-reduce:animate-none">🍜</span>
-      </div>
-
-      {/* role="status": screen readers read the new message out loud */}
-      <p role="status" aria-live="polite" className="min-h-7 text-lg font-black text-plum">
-        {loadingMessage(elapsed)}
-      </p>
-
-      {/* Pretend progress bar with chopsticks riding on it */}
-      <div className="relative h-4 w-full max-w-xs rounded-full bg-white ring-1 ring-candy-pink-soft" aria-hidden="true">
-        <div
-          className="h-full rounded-full bg-candy-pink transition-[width] duration-300"
-          style={{ width: `${progress}%` }}
-        />
-        <span className="absolute -top-2 text-xl transition-[left] duration-300" style={{ left: `calc(${progress}% - 12px)` }}>
-          🥢
-        </span>
       </div>
 
       {placeLabel && (
@@ -140,11 +135,11 @@ export default function LoadingScreen({ placeLabel, radiusKm, onCancel, onUsePre
       )}
 
       <p className="text-sm text-plum/70" role="status">{elapsed < 12000 ? 'Waiting for nearby places…' : 'The map service is taking longer than usual. You can cancel or reopen previous results.'}</p>
-      {onUsePrevious && <button type="button" onClick={onUsePrevious} className="rounded-full bg-white px-4 py-2 text-sm font-bold">Reopen previous results · {previousLabel}</button>}
+      {onUsePrevious && <button type="button" onClick={onUsePrevious} className="soft-button rounded-full bg-white px-4 py-2 text-sm font-bold">Reopen previous results · {previousLabel}</button>}
 
       {canPlay && (
         <div
-          className="relative h-72 w-full touch-manipulation select-none overflow-hidden rounded-[2rem] bg-white/70 shadow-sm ring-1 ring-candy-pink-soft"
+          className="relative h-72 w-full touch-manipulation select-none panel overflow-hidden rounded-[2rem] bg-candy-sky"
           aria-hidden="true" // just for fun; nothing important happens here
         >
           <p className="pointer-events-none absolute inset-x-0 top-3 text-sm font-extrabold text-plum/70">
@@ -156,10 +151,10 @@ export default function LoadingScreen({ placeLabel, radiusKm, onCancel, onUsePre
               key={snack.id}
               onPointerDown={(event) => catchSnack(snack, event)}
               onAnimationEnd={() => removeSnack(snack.id)} // reached the bottom: missed
-              className="absolute top-0 cursor-pointer p-2 text-4xl"
+              className="absolute top-0 cursor-pointer p-2"
               style={{ left: `${snack.left}%`, animation: `fall ${snack.duration}ms linear forwards` }}
             >
-              {snack.emoji}
+              <PixelFood name={snack.food} className="w-11" />
             </span>
           ))}
 
@@ -183,7 +178,7 @@ export default function LoadingScreen({ placeLabel, radiusKm, onCancel, onUsePre
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-full bg-white px-5 py-2 text-sm font-extrabold text-plum/70 shadow-sm ring-1 ring-candy-pink-soft transition hover:text-candy-pink active:scale-95"
+          className="soft-button rounded-full bg-white px-5 py-2 text-sm font-extrabold text-plum/70 hover:text-candy-pink"
         >
           Cancel
         </button>

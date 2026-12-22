@@ -1,4 +1,7 @@
 import PlaceRow from '../components/PlaceRow'
+import { LcdBowl } from '../components/PixelBowl'
+import ShareButton from '../components/ShareButton'
+import { picksShareText } from '../utils/share'
 
 /**
  * "Your picks": every place you swiped right on.
@@ -29,8 +32,8 @@ export default function PicksScreen({ picks, remainingCount, onOpen, onRemove, o
       </div>
 
       {count === 0 ? (
-        <div className="flex flex-1 items-center justify-center text-7xl" aria-hidden="true">
-          🥺
+        <div className="flex flex-1 items-center justify-center">
+          <LcdBowl mood="sad" className="w-36" />
         </div>
       ) : (
         <ul className="flex flex-col gap-3">
@@ -49,10 +52,11 @@ export default function PicksScreen({ picks, remainingCount, onOpen, onRemove, o
             🎡 Can't choose? Spin my picks
           </button>
         )}
+        {count >= 2 && <ShareButton text={picksShareText(picks)}>📤 Ask friends to choose</ShareButton>}
         {remainingCount > 0 && (
           <button
             onClick={onKeepSwiping}
-            className="rounded-full bg-white py-3 font-bold text-plum shadow-sm ring-1 ring-candy-pink-soft transition active:scale-95"
+            className="soft-button rounded-full bg-white py-3 font-bold text-plum"
           >
             👆 Keep swiping ({remainingCount} left)
           </button>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import PixelFood from './PixelFood'
 
-const PIECES = ['💖', '✨', '🍬', '🌸', '⭐', '🍭']
+const PIECES = ['heart', 'noodles', 'boba', 'heart', 'satay', 'cendol', 'burger']
 
 /**
  * A burst of cute confetti falling over its parent. Pure CSS animation (see
@@ -11,30 +12,30 @@ export default function Confetti({ count = 28 }) {
   const [pieces] = useState(() =>
     Array.from({ length: count }, (_, i) => ({
       id: i,
-      emoji: PIECES[i % PIECES.length],
+      food: PIECES[i % PIECES.length],
       left: Math.random() * 100,
       dx: (Math.random() - 0.5) * 160,
       rotate: (Math.random() - 0.5) * 720,
       delay: Math.random() * 250,
-      size: 14 + Math.random() * 14,
+      size: 18 + Math.random() * 16,
     })),
   )
 
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+    <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden" aria-hidden="true">
       {pieces.map((piece) => (
         <span
           key={piece.id}
           className="absolute top-0 animate-confetti motion-reduce:hidden"
           style={{
             left: `${piece.left}%`,
-            fontSize: piece.size,
+            width: piece.size,
             animationDelay: `${piece.delay}ms`,
             '--dx': `${piece.dx}px`,
             '--rotate': `${piece.rotate}deg`,
           }}
         >
-          {piece.emoji}
+          <PixelFood name={piece.food} className="w-full" />
         </span>
       ))}
     </div>

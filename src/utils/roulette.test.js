@@ -6,7 +6,9 @@ import {
   pickForWheel,
   pocketAtRotation,
   pocketColor,
+  skipOnWheel,
   targetRotation,
+  undoSkip,
   wheelLabels,
 } from './roulette'
 
@@ -138,5 +140,27 @@ describe('wheelLabels', () => {
       expect(labels).toHaveLength(count)
       for (const lines of labels) for (const line of lines) expect(line.trim(), `size ${count}`).not.toBe('')
     }
+  })
+})
+
+describe('"Not this one"', () => {
+  const [a, b, c] = ['a', 'b', 'c'].map((id) => ({ id, name: id }))
+  const wheel = { source: 'all', places: [a, b, c], skipped: [] }
+
+  it('takes the place off, and undo puts it back in the same spot', () => {
+    const without = skipOnWheel(wheel, 'b')
+    expect(without.places).toEqual([a, c])
+    expect(undoSkip(without)).toEqual(wheel)
+  })
+
+  it('undoes several one by one, last first', () => {
+    const one = skipOnWheel(wheel, 'a')
+    expect(undoSkip(skipOnWheel(one, 'c'))).toEqual(one)
+    expect(undoSkip(undoSkip(skipOnWheel(one, 'c')))).toEqual(wheel)
+  })
+
+  it('changes nothing when there is nothing to do', () => {
+    expect(skipOnWheel(wheel, 'zzz')).toBe(wheel)
+    expect(undoSkip(wheel)).toBe(wheel)
   })
 })

@@ -37,7 +37,7 @@ test('start swipe, enforce 1 km, keep picks after reload, and ask to sign in bef
   // Signed out: liking keeps it as a pick, but nothing is saved to favourites,
   // and asking to save shows the sign-in box instead.
   await expect(page.getByRole('button', { name: '⭐ Library', exact: true })).toBeVisible()
-  await page.getByRole('button', { name: '☆ Save favourite' }).click()
+  await page.getByRole('button', { name: 'Save favourite' }).click()
   await expect(page.getByRole('dialog', { name: 'Sign in to save' })).toBeVisible()
   await page.getByRole('button', { name: 'Not now' }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -230,3 +230,141 @@ test('nothing to show: says why, on the swipe screen and the wheel', async ({ pa
   await page.getByRole('button', { name: 'Spin the wheel 🎡' }).click()
   await expect(page.getByText('Everything here is closed right now')).toBeVisible()
 })
+
+/** Opens a wheel of `count` nearby places. Reduced motion keeps each spin at 1.5 s. */
+async function openWheelOf(page, count) {
+  const many = Array.from({ length: count }, (_, i) => ({ type: 'node', id: 500 + i, lat: 3.1016 + i * 0.0001, lon: 101.6852 + (i % 2) * 0.002, tags: { name: `Stall Number${i + 1}`, amenity: 'restaurant' } }))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockMap(page)
+  await page.route('**/api/places?**', route => route.fulfill({ json: { elements: many } }))
+  await page.goto('/')
+  await selectLocation(page)
+  await page.getByRole('button', { name: /Roulette/ }).click()
+  await page.getByRole('button', { name: 'Spin the wheel 🎡' }).click()
+}
+/** Spins and returns the winner's name. */
+async function spinWheel(page) {
+  await page.getByRole('button', { name: /^Spin( again|!)/ }).click()
+  const go = page.getByRole('button', { name: /^Go with/ })
+  await expect(go).toBeVisible()
+  return (await go.textContent()).replace(/^Go with | →$/g, '')
+}
+
+test('"Not this one" takes the winner off the wheel, and it can be put back', async ({ page }) => {
+  await openWheelOf(page, 3)
+  const notThis = page.getByRole('button', { name: '✕ Not this one' })
+  await expect(page.getByText('3 places on the wheel')).toBeVisible()
+  await expect(notThis).toHaveCount(0) // nothing has won yet
+
+  const first = await spinWheel(page)
+  await notThis.click()
+  await expect(page.getByText('2 places on the wheel')).toBeVisible()
+  await expect(page.getByText(`${first} is off the wheel`)).toBeVisible()
+  await expect(page.locator('svg[role="img"]')).not.toContainText(first.split(' ')[1])
+  await expect(page.getByRole('button', { name: /^Go with/ })).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Put it back' }).click()
+  await expect(page.getByText('3 places on the wheel')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Put it back' })).toHaveCount(0)
+
+  // Down to the last place: a skipped one never wins again, and the last one can't be taken off.
+  const second = await spinWheel(page)
+  await notThis.click()
+  const third = await spinWheel(page)
+  await notThis.click()
+  const last = await spinWheel(page)
+  expect(new Set([second, third, last]).size).toBe(3)
+  await expect(page.getByText('1 place on the wheel')).toBeVisible()
+  await expect(notThis).toHaveCount(0)
+
+  // Looking at the result and coming back keeps them off.
+  await page.getByRole('button', { name: /^Go with/ }).click()
+  await page.getByRole('button', { name: '← Back' }).click()
+  await expect(page.getByText('1 place on the wheel')).toBeVisible()
+})
+
+test('"Not this one" with more places than the wheel holds: a shuffle never brings it back', async ({ page }) => {
+  await openWheelOf(page, 13)
+  await expect(page.getByText('12 of 13 places on the wheel')).toBeVisible()
+  const gone = await spinWheel(page)
+  await page.getByRole('button', { name: '✕ Not this one' }).click()
+  await expect(page.getByText('11 of 12 places on the wheel')).toBeVisible()
+  // The one place left out can still be shuffled in; then the wheel holds everything.
+  await page.getByRole('button', { name: '🔀 Shuffle places' }).click()
+  await expect(page.getByText('12 places on the wheel')).toBeVisible()
+  await expect(page.getByRole('button', { name: '🔀 Shuffle places' })).toHaveCount(0)
+  const names = await page.locator('svg[role="img"] text').evaluateAll(all => all.map(t => [...t.children].map(line => line.textContent).join(' ')))
+  expect(names).toHaveLength(12)
+  expect(names).not.toContain(gone)
+})
+
+test('Share: opens the phone share menu, copies where there is none, and asks friends about picks', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.sent = []
+    Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ text }) => { window.sent.push(text) } })
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (text) => { window.sent.push(`copied: ${text}`) } } })
+  })
+  const lastSent = () => page.evaluate(() => window.sent.at(-1))
+  await mockMap(page)
+  await page.goto('/')
+  await selectLocation(page)
+  await page.getByRole('button', { name: 'Start swiping 💘' }).click()
+  await page.getByRole('button', { name: 'Like', exact: true }).click()
+  await expect(page.getByText('2 / 2')).toBeVisible()
+  await page.getByRole('button', { name: 'Like', exact: true }).click()
+  await page.getByRole('button', { name: '📋 See my list' }).click()
+  await page.getByRole('button', { name: '📤 Ask friends to choose' }).click()
+  await expect.poll(lastSent).toContain('1. Faber Cafe\n2. Desa Kopi')
+
+  await page.getByRole('button', { name: /^(?!Remove).*Faber Cafe/ }).click()
+  await page.getByRole('button', { name: '📤 Share' }).click()
+  await expect.poll(lastSent).toContain('Jom makan at Faber Cafe!\n📍 Jalan Desa Bahagia\nhttps://www.google.com/maps/search/?api=1&query=3.1016%2C101.6852')
+
+  await page.evaluate(() => Object.defineProperty(navigator, 'share', { value: undefined }))
+  await page.getByRole('button', { name: '📤 Share' }).click()
+  await expect(page.getByText('✓ Copied, now paste it')).toBeVisible()
+  expect(await lastSent()).toContain('copied: 🍜 Jom makan at Faber Cafe!')
+  await expect(page.getByRole('button', { name: '📤 Share' })).toBeVisible() // goes back by itself
+})
+
+test("the toy's food idea fills in the craving, once", async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Tap for a food idea' }).click()
+  const use = page.getByRole('button', { name: /Look for/ })
+  await use.click()
+  const idea = (await use.textContent()).replace(/^.*Look for /, '').trim()
+  const craving = page.getByPlaceholder('e.g. mamak, nasi lemak, bubble tea')
+  await expect(craving).toHaveValue(idea)
+  await expect(craving).toBeInViewport()
+  // Cleared by hand, it stays cleared after visiting another tab.
+  await craving.fill('')
+  await page.getByRole('button', { name: '⭐ Library' }).click()
+  await page.getByRole('button', { name: '🍜 Decide' }).click()
+  await expect(craving).toHaveValue('')
+})
+
+for (const size of [{ width: 320, height: 568 }, { width: 390, height: 664 }]) {
+  test(`main buttons are on screen without scrolling at ${size.width} px, and nothing scrolls sideways`, async ({ page }) => {
+    await page.setViewportSize(size)
+    const noSideScroll = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+    await mockMap(page)
+    const third = { ...elements[1], id: 4, lat: 3.1025, tags: { name: 'Kedai Tiga', amenity: 'cafe' } }
+    await page.route('**/api/places?**', route => route.fulfill({ json: { elements: [...elements, third] } }))
+    await page.goto('/')
+    await noSideScroll()
+    await selectLocation(page)
+    await page.getByRole('button', { name: 'Start swiping 💘' }).click()
+    for (const name of ['Skip', 'Like', 'Save favourite']) await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 })
+    await noSideScroll()
+    await page.getByRole('button', { name: 'Like', exact: true }).click()
+    await expect(page.getByText('2 / 3')).toBeVisible()
+    await page.getByRole('button', { name: 'Like', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Spin my 2 picks' })).toBeInViewport({ ratio: 1 })
+    await noSideScroll()
+    await page.getByRole('button', { name: 'See my picks (2)' }).click()
+    await page.getByRole('button', { name: /^(?!Remove).*Faber Cafe/ }).click()
+    await expect(page.getByRole('link', { name: '🗺️ Google Maps' })).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('link', { name: '🚗 Waze' })).toBeInViewport({ ratio: 1 })
+    await noSideScroll()
+  })
+}

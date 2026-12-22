@@ -3,13 +3,14 @@ import RestaurantCard from '../components/RestaurantCard'
 import SwipeableCard from '../components/SwipeableCard'
 import ActionButtons from '../components/ActionButtons'
 import Confetti from '../components/Confetti'
+import { LcdBowl } from '../components/PixelBowl'
 import EmptyResults from '../components/EmptyResults'
 
 /**
  * Tinder-style: swipe right (or ♥) for yum, left (or ✕) for nope.
  * ↩️ (or Backspace) brings back the last card, e.g. after an accidental swipe.
  * On a laptop, the ← and → arrow keys work too.
- * From the 2nd yum on, a "Spin my picks" button appears under ✕ / ♥ (with confetti),
+ * From the 2nd yum on, a "Spin" button appears at the top (with confetti),
  * so you can keep swiping or let the wheel choose whenever you like.
  *
  * @param {{
@@ -160,9 +161,7 @@ export default function SwipeScreen({
   if (isDone) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 text-center">
-        <p className="animate-pop text-7xl" aria-hidden="true">
-          {likedCount > 0 ? '🎉' : '🙈'}
-        </p>
+        <LcdBowl mood={likedCount > 0 ? 'happy' : 'sad'} className="w-36 animate-pop" />
         <p className="text-xl font-black text-plum">That's everyone!</p>
         <p className="text-plum/70">
           You liked <strong className="text-candy-pink">{likedCount}</strong> of {restaurants.length} places.
@@ -173,7 +172,7 @@ export default function SwipeScreen({
           </button>
         )}
         {likedCount > 0 ? (
-          <button onClick={onShowPicks} className="rounded-full bg-candy-pink-soft px-6 py-3 font-black text-candy-pink">
+          <button onClick={onShowPicks} className="soft-button rounded-full bg-white px-6 py-3 font-black text-plum">
             📋 See my list
           </button>
         ) : (
@@ -195,20 +194,40 @@ export default function SwipeScreen({
     <div className="relative flex flex-1 flex-col gap-4">
       {celebrations > 0 && <Confetti key={celebrations} />}
 
-      <div className="flex items-center justify-between">
-        <button onClick={onBack} className="rounded-full bg-white px-4 py-2 text-sm font-extrabold text-plum shadow-sm ring-1 ring-candy-pink-soft">
+      <div className="flex items-center justify-between gap-2">
+        <button onClick={onBack} className="soft-button rounded-full bg-white px-4 py-2 text-sm font-extrabold text-plum">
           ← Filters
         </button>
-        <span className="text-sm font-bold text-plum/70">
-          {currentIndex + 1} / {restaurants.length}
-        </span>
+        {/* From 2 picks on: let the wheel choose, any time. Ignored while a card is
+            still flying away (not greyed out, so it doesn't flicker on every swipe). */}
+        {likedCount >= 2 && (
+          <span className="ml-auto animate-pop">
+            <button
+              onClick={() => { if (exit === null) onSpinPicks() }}
+              aria-label={`Spin my ${likedCount} picks`}
+              className="soft-button rounded-full bg-candy-pink-deep px-4 py-2 text-sm font-black text-white"
+            >
+              🎡 Spin
+            </button>
+          </span>
+        )}
         <button
           onClick={onShowPicks}
-          className="rounded-full bg-candy-pink-soft px-4 py-2 text-sm font-black text-candy-pink"
+          className="soft-button rounded-full bg-candy-pink-soft px-4 py-2 text-sm font-black text-plum"
           aria-label={`See my picks (${likedCount})`}
         >
           💖 {likedCount}
         </button>
+      </div>
+
+      {/* How far through the cards you are */}
+      <div className="-mt-1 flex items-center gap-3">
+        <div className="h-3 flex-1 overflow-hidden rounded-full border-2 border-plum bg-white" aria-hidden="true">
+          <div className="h-full bg-candy-pink transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${((currentIndex + 1) / restaurants.length) * 100}%` }} />
+        </div>
+        <span className="text-sm font-bold text-plum/70 tabular-nums">
+          {currentIndex + 1} / {restaurants.length}
+        </span>
       </div>
 
       {isNearby && (
@@ -239,55 +258,38 @@ export default function SwipeScreen({
 
       <p className="text-center text-xs font-bold text-plum/70">Swipe right to save in Library 😋 · left to skip</p>
 
-      {onFavourite && (
-        <div className="flex gap-2">
-          <button onClick={onFavourite} disabled={exit !== null} aria-pressed={isFavourite} className="flex-1 rounded-full bg-white py-2 text-sm font-bold text-candy-pink">{isFavourite ? '★ Saved' : '☆ Save favourite'}</button>
-          {onShowLibrary && (
-            <button onClick={onShowLibrary} className="rounded-full bg-candy-pink-soft px-4 py-2 text-sm font-bold text-candy-pink">
-              ⭐ Library{favouritesCount ? ` (${favouritesCount})` : ''}
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* While a card flies away, taps are ignored but the buttons are NOT greyed out:
+      {/* Always on screen, so liking never needs a scroll.
+          While a card flies away, taps are ignored but the buttons are NOT greyed out:
           dimming them on every swipe looked like a flicker. */}
-      <ActionButtons
-        onSkip={() => { if (exit === null) setExit('left') }}
-        onLike={() => { if (exit === null) setExit('right') }}
-        onUndo={handleUndo}
-        canUndo={canUndo}
-      />
-
-      {/* From 2 picks on: let the wheel choose, any time (no pop-up interrupting the swiping) */}
-      {likedCount >= 2 && (
-        <div className="flex animate-pop flex-col items-center gap-1">
-          {/* Same flat sticker look as the home page's main button. Ignored while a card
-              is still flying away (not greyed out, so it doesn't flicker on every swipe). */}
-          <button
-            type="button"
-            onClick={() => { if (exit === null) onSpinPicks() }}
-            className="sticker-button w-full rounded-full bg-candy-pink py-4 text-lg font-black text-white hover:bg-candy-pink-deep"
-          >
-            🎡 Spin my {likedCount} picks!
-          </button>
-          <button onClick={onShowPicks} className="px-3 py-1 text-sm font-extrabold text-candy-pink/80 hover:text-candy-pink">
-            or see my list 📋
-          </button>
-        </div>
-      )}
+      <div className="row sticky bottom-3 z-10 rounded-full bg-candy-butter px-4 pt-2 pb-3">
+        <ActionButtons
+          onSkip={() => { if (exit === null) setExit('left') }}
+          onLike={() => { if (exit === null) setExit('right') }}
+          onUndo={handleUndo}
+          canUndo={canUndo}
+          onFavourite={onFavourite && (() => { if (exit === null) onFavourite() })}
+          isFavourite={isFavourite}
+        />
+      </div>
 
       {/* The free map often doesn't know a place closed down, so let people remove it.
           (Not for My Cafes — those are the user's own list.) */}
-      {current.category !== 'saved' && (
-        <button
-          onClick={() => onRemove(current)}
-          disabled={exit !== null}
-          className="self-center rounded-full bg-white/80 px-3 py-1.5 text-xs font-extrabold text-plum/70 ring-1 ring-candy-pink-soft transition hover:text-candy-pink active:scale-95 disabled:opacity-40"
-        >
-          🚫 Hide for me
-        </button>
-      )}
+      <div className="flex justify-center gap-3">
+        {onShowLibrary && (
+          <button onClick={onShowLibrary} className="soft-button rounded-full bg-white px-4 py-2 text-xs font-extrabold text-plum">
+            ⭐ Library{favouritesCount ? ` (${favouritesCount})` : ''}
+          </button>
+        )}
+        {current.category !== 'saved' && (
+          <button
+            onClick={() => onRemove(current)}
+            disabled={exit !== null}
+            className="soft-button rounded-full bg-white px-4 py-2 text-xs font-extrabold text-plum"
+          >
+            🚫 Hide for me
+          </button>
+        )}
+      </div>
     </div>
   )
 }

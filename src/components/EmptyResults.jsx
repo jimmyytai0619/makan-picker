@@ -1,10 +1,12 @@
+import { LcdBowl } from './PixelBowl'
+
 const MESSAGES = {
   area: { title: 'No food places found here', hint: 'The map has nothing within this distance. Try a bigger distance or another area.' },
   closed: { title: 'Everything here is closed right now', hint: 'Turn off "Hide places scheduled closed" to see them anyway.' },
   hidden: { title: "You've hidden every place here", hint: 'Bring some back from your hidden places, or try another area.' },
 }
 
-/** The 🥺 page: says WHY there is nothing to show, and what to change. */
+/** The empty bowl page: says WHY there is nothing to show, and what to change. */
 export default function EmptyResults({ reason, craving, onBack }) {
   const { title, hint } =
     reason === 'craving'
@@ -12,9 +14,7 @@ export default function EmptyResults({ reason, craving, onBack }) {
       : (MESSAGES[reason] ?? { title: 'No places to show', hint: 'Go back and change your search.' })
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center">
-      <p className="text-7xl" aria-hidden="true">
-        🥺
-      </p>
+      <LcdBowl mood="sad" className="w-36" />
       <div>
         <p className="text-lg font-extrabold text-plum [overflow-wrap:anywhere]">{title}</p>
         <p className="mt-1 text-sm font-semibold text-plum/70">{hint}</p>

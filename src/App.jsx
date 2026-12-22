@@ -11,6 +11,7 @@ import LibraryScreen from './screens/LibraryScreen'
 import { useAccount } from './hooks/useAccount'
 import { AccountBar, AccountError, SignInPrompt } from './components/AccountBar'
 import HeroBowl from './components/HeroBowl'
+import PixelBowl, { LcdBowl } from './components/PixelBowl'
 import { cleanFilters, readStored, writeStored, loadPreviousSearch, validPlaces } from './utils/preferences'
 import { ALL_PLACE_TYPES } from './data/placeTypes'
 import { shortPlaceLabel } from './utils/address'
@@ -19,7 +20,7 @@ import { addOpenStatus, preloadOpeningHours } from './utils/openingHours'
 import { emptyReason, markSavedPlaces, matchesKeywords, savedCafeToRestaurant, shuffle, withoutRecent } from './utils/results'
 import { addLike } from './utils/likes'
 import { cleanSwipes, resumeIndex, undoLastSwipe } from './utils/swipeHistory'
-import { WHEEL_MAX, pickForWheel } from './utils/roulette'
+import { pickForWheel, skipOnWheel, undoSkip } from './utils/roulette'
 
 // The screens, as constants so a typo is an error instead of a blank page.
 const SCREENS = {
@@ -83,12 +84,16 @@ export default function App() {
     if (resultsUpdatedAt !== null) writeStored('swipe-history', { updatedAt: resultsUpdatedAt, history: swipeHistory })
   }, [resultsUpdatedAt, swipeHistory])
   // The wheel: which list it draws from ('all' = every place found, 'picks' = your likes)
-  // and the (up to 12) places currently on it.
-  const [wheel, setWheel] = useState({ source: 'all', places: [] })
+  // the (up to 12) places currently on it, and the ones taken off with "Not this one".
+  const [wheel, setWheel] = useState({ source: 'all', places: [], skipped: [] })
   const [chosenRestaurant, setChosenRestaurant] = useState(null)
   const [resultBackTo, setResultBackTo] = useState(SCREENS.FILTER)
   // 'winner' after a swipe or spin; 'view' when a saved place is opened from the Library.
   const [resultMode, setResultMode] = useState('winner')
+
+  // The toy's food idea: `idea` is on its screen, `ideaToUse` is on its way to the craving box.
+  const [idea, setIdea] = useState(null)
+  const [ideaToUse, setIdeaToUse] = useState(null)
 
   // Network requests take time and can fail, so they need these two extra states.
   const [isSearching, setIsSearching] = useState(false)
@@ -271,11 +276,12 @@ export default function App() {
 
   /** Put up to 12 random places from `places` on the wheel and show it. */
   function openWheel(source, places) {
-    setWheel({ source, places: pickForWheel(places) })
+    setWheel({ source, places: pickForWheel(places), skipped: [] })
     setScreen(SCREENS.ROULETTE)
   }
 
-  const wheelPool = wheel.source === 'picks' ? likedRestaurants : visibleResults
+  const skippedIds = new Set(wheel.skipped.map(({ place }) => place.id))
+  const wheelPool = (wheel.source === 'picks' ? likedRestaurants : visibleResults).filter((place) => !skippedIds.has(place.id))
 
   function handleShuffleWheel() {
     setWheel((prev) => ({ ...prev, places: pickForWheel(wheelPool) }))
@@ -324,6 +330,8 @@ export default function App() {
             error={searchError}
             onSearch={handleSearch}
             onFiltersChange={setFilters}
+            ideaToUse={ideaToUse}
+            onIdeaUsed={() => setIdeaToUse(null)}
             onRetry={() => handleSearch(filters)}
             previousSearch={previousSearch}
             onUsePrevious={handleUsePrevious}
@@ -332,7 +340,7 @@ export default function App() {
         )
 
       case SCREENS.LIBRARY:
-        return <LibraryScreen signedIn={account.signedIn} picks={likedRestaurants} favourites={favourites} recent={recent} removedIds={removedIds} onOpen={place => { setUsingPrevious(false); openResult({ ...place, openStatus: 'unknown', distanceInKm: null }, SCREENS.LIBRARY) }} onFavourite={toggleFavourite} onClearRecent={clearRecent} />
+        return <LibraryScreen signedIn={account.signedIn} picks={likedRestaurants} favourites={favourites} recent={recent} removedIds={removedIds} onOpen={place => { setUsingPrevious(false); openResult({ ...place, openStatus: 'unknown', distanceInKm: null }, SCREENS.LIBRARY) }} onFavourite={toggleFavourite} onClearRecent={clearRecent} onDecide={() => setScreen(SCREENS.FILTER)} />
 
       case SCREENS.SAVED:
         return <SavedScreen cafes={savedCafes} onAdd={addCafes} onRemove={removeCafe} />
@@ -381,7 +389,9 @@ export default function App() {
             candidates={wheel.places}
             {...whyEmpty}
             totalCount={wheelPool.length}
-            onShuffle={wheelPool.length > WHEEL_MAX ? handleShuffleWheel : undefined}
+            onShuffle={wheelPool.length > wheel.places.length ? handleShuffleWheel : undefined}
+            onSkip={(restaurant) => setWheel((prev) => skipOnWheel(prev, restaurant.id))}
+            onUndoSkip={() => setWheel(undoSkip)}
             onLanded={recordWinner}
             onPicked={(restaurant) => openResult(restaurant, SCREENS.ROULETTE)}
             onBack={() => setScreen(wheel.source === 'picks' ? SCREENS.PICKS : SCREENS.FILTER)}
@@ -422,22 +432,43 @@ export default function App() {
   return (
     <div className="relative min-h-dvh overflow-x-clip bg-[#fff3f6] font-sans text-plum">
       {/* max-w-md keeps it phone-sized even on your Mac's big screen */}
-      <main className="relative mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pb-6 pt-5">
-        <header className={showTabs ? 'pt-1' : 'text-center'}>
-          {showTabs ? (
+      <div className="awning absolute inset-x-0 top-0" aria-hidden="true" />
+      <div className="skyline absolute inset-x-0 bottom-0" aria-hidden="true" />
+      <main className="relative mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pb-6 pt-10">
+        <header>
+          {showTabs && screen !== SCREENS.FILTER ? (
+            // Library and My Cafes: a small header, so the lists start near the top.
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
+              <h1 className="flex items-center gap-2 text-xl font-black tracking-tight text-plum">
+                <LcdBowl mood="normal" className="w-13 p-1.5!" />
+                Makan Apa?
+              </h1>
+              <AccountBar account={account} />
+            </div>
+          ) : showTabs ? (
             <>
               <div className="flex min-h-9 items-center justify-end">
                 <AccountBar account={account} />
               </div>
-              <HeroBowl />
+              <HeroBowl onIdea={setIdea} />
               <h1 className="mt-4 text-center text-[clamp(2.75rem,15vw,3.75rem)] leading-[0.95] font-black tracking-tighter text-plum">
                 Makan Apa?
               </h1>
-              <p className="mt-2 text-center text-lg leading-snug font-bold text-plum/75">Can't decide what to eat? We got you 💕</p>
+              {/* The toy's idea takes the tagline's place, so nothing below moves. */}
+              <div className="mt-2 flex min-h-12 items-center justify-center">
+                {idea ? (
+                  <button key={idea} onClick={() => setIdeaToUse(idea)} className="soft-button animate-pop rounded-full bg-candy-butter px-5 py-2 text-base font-extrabold text-plum">
+                    🔍 Look for {idea}
+                  </button>
+                ) : (
+                  <p className="text-center text-lg leading-snug font-bold text-plum/75">Can't decide what to eat? We got you 💕</p>
+                )}
+              </div>
             </>
           ) : (
-            <p className="text-xl font-black tracking-tight text-candy-pink">
-              Makan Apa? <span aria-hidden="true">🍜</span>
+            <p className="flex items-center justify-center gap-2 text-xl font-black tracking-tight text-plum [--lcd-ink-light:var(--color-candy-pink)] [--lcd-ink:var(--color-plum)]">
+              <span className="w-8" aria-hidden="true"><PixelBowl mood="happy" /></span>
+              Makan Apa?
             </p>
           )}
         </header>
@@ -446,7 +477,7 @@ export default function App() {
         {signInReason && <SignInPrompt reason={signInReason} account={account} onClose={() => setSignInReason(null)} />}
 
         {showTabs && (
-          <nav aria-label="Sections" className="grid grid-cols-3 gap-1 rounded-full border-2 border-plum/15 bg-white p-1">
+          <nav aria-label="Sections" className="row grid grid-cols-3 gap-1 rounded-full bg-white p-1">
             {[
               { id: SCREENS.FILTER, label: '🍜 Decide' },
               { id: SCREENS.LIBRARY, label: '⭐ Library' },
@@ -471,18 +502,18 @@ export default function App() {
           </nav>
         )}
 
-        {usingPrevious && [SCREENS.SWIPE, SCREENS.ROULETTE, SCREENS.PICKS, SCREENS.RESULT].includes(screen) && <p role="status" className="rounded-2xl bg-white p-3 text-xs font-semibold text-plum/70">Previous results · saved {new Date(resultsUpdatedAt).toLocaleString()} · map data may be older; places may have changed.</p>}
-        {screen === SCREENS.FILTER && likedRestaurants.length > 0 && <button onClick={() => setScreen(SCREENS.PICKS)} className="rounded-full bg-white px-4 py-3 font-bold text-candy-pink">💖 Reopen my {likedRestaurants.length} picks</button>}
+        {usingPrevious && [SCREENS.SWIPE, SCREENS.ROULETTE, SCREENS.PICKS, SCREENS.RESULT].includes(screen) && <p role="status" className="rounded-2xl border-2 border-plum/25 bg-candy-butter p-3 text-xs font-semibold text-plum/80">Previous results · saved {new Date(resultsUpdatedAt).toLocaleString()} · map data may be older; places may have changed.</p>}
+        {screen === SCREENS.FILTER && likedRestaurants.length > 0 && <button onClick={() => setScreen(SCREENS.PICKS)} className="soft-button rounded-full bg-white px-4 py-3 font-extrabold text-candy-pink-deep">💖 Reopen my {likedRestaurants.length} picks</button>}
         {renderScreen()}
 
         {/* Required by OpenStreetMap's licence (ODbL) */}
-        <footer className="text-center text-xs font-semibold text-plum/70">
+        <footer className="text-center text-xs font-semibold text-plum">
           Map data ©{' '}
           <a
             href="https://www.openstreetmap.org/copyright"
             target="_blank"
             rel="noreferrer"
-            className="font-bold text-plum/70 hover:text-candy-pink"
+            className="font-bold text-plum hover:text-candy-pink-deep"
           >
             OpenStreetMap contributors
           </a>
@@ -492,12 +523,12 @@ export default function App() {
             href="https://www.geoapify.com/"
             target="_blank"
             rel="noreferrer"
-            className="font-bold text-plum/70 hover:text-candy-pink"
+            className="font-bold text-plum hover:text-candy-pink-deep"
           >
             Geoapify
           </a>
           {' · '}
-          <a href="/privacy.html" className="font-bold text-plum/70 hover:text-candy-pink">
+          <a href="/privacy.html" className="font-bold text-plum hover:text-candy-pink-deep">
             Privacy
           </a>
         </footer>
