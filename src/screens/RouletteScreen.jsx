@@ -137,7 +137,7 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onSk
       : `${count} place${count === 1 ? '' : 's'} on the wheel`
 
   return (
-    <div className="relative flex flex-1 flex-col gap-4">
+    <div className="relative flex flex-1 flex-col gap-3">
       {hasLanded && <Confetti key={spinCount} />}
 
       <div className="flex items-center justify-between">
@@ -152,7 +152,7 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onSk
       </div>
 
       <div className="rounded-[2rem] bg-candy-butter p-3 shadow-[0_6px_0_var(--color-plum)] ring-3 ring-plum">
-        <div className="relative mx-auto aspect-square w-full max-w-[clamp(16rem,46dvh,24rem)]">
+        <div className="relative mx-auto aspect-square w-full max-w-[clamp(16rem,44dvh,24rem)]">
           {/* ---- The wheel (this whole SVG spins) ---- */}
           <svg
             viewBox="-100 -100 200 200"
@@ -270,13 +270,22 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onSk
       </div>
 
       <div className="mt-auto flex flex-col gap-3">
-        <button
-          onClick={spin}
-          disabled={isSpinning}
-          className={`sticker-button rounded-full py-4 text-lg font-black disabled:opacity-50 ${hasLanded ? 'bg-white text-plum' : 'bg-candy-pink text-white hover:bg-candy-pink-deep'}`}
-        >
-          {isSpinning ? 'Spinning…' : winner ? 'Spin again 🎡' : 'Spin! 🎡'}
-        </button>
+        {/* Side by side after a win: iPhone Safari's own bar covers the bottom of the
+            screen, and a third row of buttons would hide behind it. */}
+        <div className="flex gap-3">
+          <button
+            onClick={spin}
+            disabled={isSpinning}
+            className={hasLanded ? SMALL_BUTTON : 'sticker-button flex-1 rounded-full bg-candy-pink py-4 text-lg font-black text-white hover:bg-candy-pink-deep disabled:opacity-50'}
+          >
+            {isSpinning ? 'Spinning…' : winner ? 'Spin again 🎡' : 'Spin! 🎡'}
+          </button>
+          {hasLanded && count > 1 && (
+            <button onClick={handleSkip} className={SMALL_BUTTON}>
+              ✕ Not this one
+            </button>
+          )}
+        </div>
         {hasLanded && (
           // The pop is on a wrapper, so it can't fight the button's own press-down.
           <div className="order-first animate-pop">
@@ -288,19 +297,11 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onSk
             </button>
           </div>
         )}
-        {/* Side by side, so the result still fits on a small phone. */}
-        <div className="flex gap-3 empty:hidden">
-          {hasLanded && count > 1 && (
-            <button onClick={handleSkip} className={SMALL_BUTTON}>
-              ✕ Not this one
-            </button>
-          )}
-          {onShuffle && !isSpinning && (
-            <button onClick={handleShuffle} className={SMALL_BUTTON}>
-              🔀 Shuffle places
-            </button>
-          )}
-        </div>
+        {onShuffle && !isSpinning && (
+          <button onClick={handleShuffle} className={SMALL_BUTTON}>
+            🔀 Shuffle places
+          </button>
+        )}
       </div>
     </div>
   )

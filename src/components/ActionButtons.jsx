@@ -39,7 +39,9 @@ export default function ActionButtons({ onSkip, onLike, onUndo, onFavourite, isF
         disabled={disabled}
         className="sticker-button flex shrink-0 h-14 w-14 items-center justify-center rounded-full bg-white text-2xl font-black text-plum disabled:opacity-50"
       >
-        ✕
+        <svg viewBox="0 0 24 24" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" aria-hidden="true">
+          <path d="M5 5l14 14M19 5 5 19" />
+        </svg>
       </button>
       <button
         type="button"
