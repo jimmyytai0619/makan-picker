@@ -7,9 +7,11 @@ const MESSAGES = {
 }
 
 /** The empty bowl page: says WHY there is nothing to show, and what to change. */
-export default function EmptyResults({ reason, craving, onBack }) {
+export default function EmptyResults({ reason, craving, mallName, onBack }) {
   const { title, hint } =
-    reason === 'craving'
+    mallName && (reason === 'craving' || reason === 'area')
+      ? { title: reason === 'craving' ? `Nothing for "${craving}" in ${mallName}` : `No food places listed in ${mallName}`, hint: 'The map doesn\'t list every shop in a mall. Choose "Mall + nearby" to see more.' }
+      : reason === 'craving'
       ? { title: `Nothing found for "${craving}"`, hint: 'The map may not list every dish. Try another word, or clear your craving.' }
       : (MESSAGES[reason] ?? { title: 'No places to show', hint: 'Go back and change your search.' })
   return (

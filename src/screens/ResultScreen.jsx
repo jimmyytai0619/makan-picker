@@ -13,11 +13,12 @@ import { placeShareText } from '../utils/share'
  *   restaurant: import('../models').Restaurant | null,
  *   onBack?: () => void,
  *   onRemove?: () => void,
+ *   onClosed?: () => void,  // "Closed? Pick another"
  *   onStartOver: () => void,
  *   mode?: 'winner' | 'view',
  * }} props
  */
-export default function ResultScreen({ restaurant, isFavourite, onFavourite, onBack, onRemove, onStartOver, onShowLibrary, mode = 'winner' }) {
+export default function ResultScreen({ restaurant, isFavourite, onFavourite, onBack, onRemove, onClosed, onStartOver, onShowLibrary, mode = 'winner' }) {
   if (!restaurant) return null // safety net; shouldn't happen in normal flow
   const isWinner = mode === 'winner'
 
@@ -81,6 +82,11 @@ export default function ResultScreen({ restaurant, isFavourite, onFavourite, onB
           </button>
           <ShareButton text={placeShareText(restaurant)}>📤 Share</ShareButton>
         </div>
+        {isWinner && onClosed && (
+          <button onClick={onClosed} className="soft-button rounded-full bg-candy-butter py-3 font-extrabold text-plum">
+            🌙 Closed? Pick another
+          </button>
+        )}
         {isWinner && (
           <button onClick={onStartOver} className="soft-button rounded-full bg-white py-3 font-extrabold text-plum">
             ↺ Start over

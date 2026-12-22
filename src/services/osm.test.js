@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { geocode, SEARCH_GRID_DEGREES, locationCandidates, malaysianQuery, searchNearbyPlaces, toSearchGrid } from './osm'
+import { geocode, isMarkedClosed, SEARCH_GRID_DEGREES, locationCandidates, malaysianQuery, searchNearbyPlaces, toSearchGrid } from './osm'
 import { SEARCH_MARGIN_METERS } from '../../api/places'
 import { distanceInKm } from '../utils/geo'
 
@@ -373,5 +373,52 @@ describe('geocode', () => {
     await vi.advanceTimersByTimeAsync(5000)
     expect((await result)[0].label).toMatch(/^Taylor's University/)
     expect(asked).toEqual(['Taylors University', "Taylor's University"])
+  })
+})
+
+describe('malls', () => {
+  const square = (lat, lng) => ({ type: 'Polygon', coordinates: [[[lng - 0.001, lat - 0.001], [lng + 0.001, lat - 0.001], [lng + 0.001, lat + 0.001], [lng - 0.001, lat + 0.001], [lng - 0.001, lat - 0.001]]] })
+  const mall = (name, lat, lng, more = {}) => ({ category: 'shop', type: 'mall', lat: String(lat), lon: String(lng), display_name: `${name}, Selangor, Malaysia`, geojson: square(lat, lng), ...more })
+  const stop = (name, lat, lng) => ({ category: 'highway', type: 'bus_stop', lat: String(lat), lon: String(lng), display_name: `${name}, Selangor, Malaysia` })
+
+  /** Answers each search in turn, and returns what was asked for. */
+  async function ask(text, ...answers) {
+    vi.useFakeTimers()
+    const asked = []
+    vi.stubGlobal('fetch', vi.fn(async (url) => { asked.push(new URL(url).searchParams.get('q')); const next = answers.shift(); return next instanceof Error ? Promise.reject(next) : answer(200, next) }))
+    const result = geocode(text)
+    await vi.runAllTimersAsync()
+    return { list: await result, asked }
+  }
+
+  it('finds the mall behind a station or bus stop of the same name, and puts it first', async () => {
+    const { list, asked } = await ask('Midvalley', [stop('Mid Valley', 3.1, 101.6)], [mall('Mid Valley Megamall', 3.101, 101.601), mall('Mid Valley Southkey', 1.5, 103.7)])
+    expect(asked).toEqual(['Mid Valley', 'Mid Valley mall'])
+    expect(list.map((r) => r.label.split(',')[0])).toEqual(['Mid Valley Megamall', 'Mid Valley']) // not the one in Johor
+    expect(list[0].mall.name).toBe('Mid Valley Megamall')
+    expect(list[1].mall).toBeUndefined()
+  })
+  it('does not ask twice for a town, or when the mall was already found', async () => {
+    expect((await ask('Cheras', [{ category: 'place', type: 'suburb', lat: '3.1', lon: '101.7', display_name: 'Cheras, KL' }])).asked).toHaveLength(1)
+    expect((await ask('Sunway Pyramid', [mall('Sunway Pyramid', 3.07, 101.6)])).asked).toHaveLength(1)
+  })
+  it('keeps the first answer when the second question fails', async () => {
+    const { list } = await ask('KSL City', [stop('KSL City', 1.48, 103.76)], new Error('offline'))
+    expect(list).toHaveLength(1)
+  })
+  it('joins the wings of one mall, and keeps two different malls apart', () => {
+    const list = locationCandidates([
+      mall('1 Utama (Old Wing)', 3.15, 101.615, { extratags: { opening_hours: 'PH,Mo-Su 10:00-22:00' } }),
+      mall('1 Utama (New Wing)', 3.152, 101.616),
+      mall('Another Mall', 3.151, 101.618),
+    ])
+    expect(list[0].mall).toMatchObject({ name: '1 Utama', hours: 'Mo-Su 10:00-22:00' })
+    expect(list[1].mall.outline).toHaveLength(2)
+    expect(list[2].mall.outline).toHaveLength(1)
+  })
+  it('leaves out places the map itself says have closed down', () => {
+    const closed = (name, opening_hours) => isMarkedClosed({ name, opening_hours })
+    expect([closed('Kopi Lama (Closed)'), closed('Kopi Lama [permanently closed]'), closed('Kedai Ali (Tutup)'), closed('Kopi', 'off'), closed('Kopi', 'closed "renovation"')]).toEqual([true, true, true, true, true])
+    expect([closed('Kopi Lama'), closed('Nasi Ayam (Closed on Mondays)'), closed('Kopi', 'Mo-Su 10:00-22:00; We off'), isMarkedClosed({})]).toEqual([false, false, false, false])
   })
 })

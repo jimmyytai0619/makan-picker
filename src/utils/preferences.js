@@ -1,4 +1,5 @@
 import { DEFAULT_FILTERS } from '../models'
+import { cleanMall, MALL_MODES } from './mall'
 
 export function readStored(key, fallback) {
   try { return JSON.parse(localStorage.getItem(`makan-picker:${key}`)) ?? fallback } catch { return fallback }
@@ -12,12 +13,14 @@ export function validPlaces(value) {
 export function cleanFilters(value) {
   const f = value && typeof value === 'object' ? value : {}
   const location = f.location
+  const mall = cleanMall(location?.mall)
   return {
     ...DEFAULT_FILTERS,
     playStyle: f.playStyle === 'roulette' ? 'roulette' : 'swipe',
     source: f.source === 'saved' ? 'saved' : 'nearby',
-    location: location && Number.isFinite(location.lat) && Math.abs(location.lat) <= 90 && Number.isFinite(location.lng) && Math.abs(location.lng) <= 180 && typeof location.label === 'string' ? { lat: location.lat, lng: location.lng, label: location.label, ...(typeof location.locationType === 'string' ? { locationType: location.locationType } : {}), ...(Number.isFinite(location.accuracyM) ? { accuracyM: location.accuracyM } : {}), ...(Number.isFinite(location.gpsAt) ? { gpsAt: location.gpsAt } : {}), ...(location.isBig === true ? { isBig: true } : {}) } : null,
+    location: location && Number.isFinite(location.lat) && Math.abs(location.lat) <= 90 && Number.isFinite(location.lng) && Math.abs(location.lng) <= 180 && typeof location.label === 'string' ? { lat: location.lat, lng: location.lng, label: location.label, ...(typeof location.locationType === 'string' ? { locationType: location.locationType } : {}), ...(Number.isFinite(location.accuracyM) ? { accuracyM: location.accuracyM } : {}), ...(Number.isFinite(location.gpsAt) ? { gpsAt: location.gpsAt } : {}), ...(location.isBig === true ? { isBig: true } : {}), ...(mall ? { mall } : {}) } : null,
     maxDistanceKm: Number.isInteger(f.maxDistanceKm) && f.maxDistanceKm >= 1 && f.maxDistanceKm <= 10 ? f.maxDistanceKm : 3,
+    mallMode: MALL_MODES.some(({ id }) => id === f.mallMode) ? f.mallMode : DEFAULT_FILTERS.mallMode,
     cuisineKeyword: typeof f.cuisineKeyword === 'string' ? f.cuisineKeyword : '',
     hideClosed: f.hideClosed === true,
     avoidRecent: f.avoidRecent === true,

@@ -17,6 +17,7 @@ import { ALL_PLACE_TYPES } from './data/placeTypes'
 import { shortPlaceLabel } from './utils/address'
 import { searchNearbyPlaces } from './services/osm'
 import { addOpenStatus, preloadOpeningHours } from './utils/openingHours'
+import { filterByMall, mallRadiusKm } from './utils/mall'
 import { emptyReason, markSavedPlaces, matchesKeywords, savedCafeToRestaurant, shuffle, withoutRecent } from './utils/results'
 import { addLike } from './utils/likes'
 import { cleanSwipes, resumeIndex, undoLastSwipe } from './utils/swipeHistory'
@@ -105,14 +106,21 @@ export default function App() {
   const [excludedRecentIds, setExcludedRecentIds] = useState([])
   const recentIds = new Set(excludedRecentIds)
 
+  // Places someone found closed today ("Closed? Pick another"). Only remembered until
+  // the app is closed: it may be open again tomorrow. "Hide for me" is the lasting one.
+  const [closedIds, setClosedIds] = useState(() => new Set())
+
   // Derived: the results without removed places. Removing the current card takes it
   // out of this list, so the next card slides into the same position.
   const removedIds = new Set(removed.map((entry) => entry.id))
-  const notRemoved = results.filter((place) => !removedIds.has(place.id))
+  const stillThere = (place) => !removedIds.has(place.id) && !closedIds.has(place.id)
+  const notRemoved = results.filter(stillThere)
   const visibleResults = filters.avoidRecent ? withoutRecent(notRemoved, recentIds) : notRemoved
 
   // For the 🥺 page, when there is nothing to show.
-  const whyEmpty = { emptyReason: emptyReason(foundCount, results.length, filters.cuisineKeyword), craving: filters.cuisineKeyword.trim() }
+  const mall = filters.source === 'nearby' ? filters.location?.mall : undefined
+  const onlyMallName = mall && filters.mallMode === 'only' ? mall.name : undefined
+  const whyEmpty = { mallName: onlyMallName, emptyReason: emptyReason(foundCount, results.length, filters.cuisineKeyword), craving: filters.cuisineKeyword.trim() }
 
   // --- Event handlers ---
 
@@ -128,11 +136,14 @@ export default function App() {
       return { places: shuffle(places), reachKm: null }
     }
 
-    const rawPlaces = await searchNearbyPlaces({
-      center: newFilters.location,
-      radiusKm: newFilters.maxDistanceKm,
+    const { mall, ...center } = newFilters.location
+    const onlyInMall = mall && newFilters.mallMode === 'only'
+    const mapPlaces = await searchNearbyPlaces({
+      center,
+      radiusKm: onlyInMall ? mallRadiusKm(center, mall) : newFilters.maxDistanceKm,
       placeTypes: ALL_PLACE_TYPES,
     })
+    const rawPlaces = filterByMall(mapPlaces, mall, newFilters.mallMode)
     let places
     try { places = await addOpenStatus(rawPlaces) } catch { places = rawPlaces.map(p => ({ ...p, openStatus: 'unknown' })) }
 
@@ -140,7 +151,7 @@ export default function App() {
       .filter((place) => matchesKeywords(place, newFilters.cuisineKeyword))
     // Saved cafes first, then nearest. places is already sorted by distance,
     // and sort() keeps that order for ties, so this is all we need.
-    return { places: [...matching].sort((a, b) => Number(b.isSaved) - Number(a.isSaved)), reachKm: rawPlaces.reachKm ?? null }
+    return { places: [...matching].sort((a, b) => Number(b.isSaved) - Number(a.isSaved)), reachKm: mapPlaces.reachKm ?? null }
   }
 
   // `async` because it waits for the network.
@@ -174,7 +185,7 @@ export default function App() {
         writeStored('previous-search', snapshot)
       }
       if (newFilters.playStyle === 'roulette') {
-        openWheel('all', withoutRecent(eligible.filter(place => !removedIds.has(place.id)), new Set(excludedIds)))
+        openWheel('all', withoutRecent(eligible.filter(stillThere), new Set(excludedIds)))
       } else {
         setScreen(SCREENS.SWIPE)
       }
@@ -217,11 +228,11 @@ export default function App() {
     setResultsReachKm(previousSearch.reachKm ?? null)
     if (sameResults) {
       // The same filtering as visibleResults, on the list just loaded.
-      const stack = eligible.filter(p => !removedIds.has(p.id))
+      const stack = eligible.filter(stillThere)
       setSwipeIndex(resumeIndex(history, previousSearch.filters.avoidRecent ? withoutRecent(stack, new Set(excludedIds)) : stack))
     }
     if (previousSearch.filters.playStyle === 'roulette') {
-      openWheel('all', withoutRecent(eligible.filter(p => !removedIds.has(p.id)), new Set(excludedIds)))
+      openWheel('all', withoutRecent(eligible.filter(stillThere), new Set(excludedIds)))
     } else setScreen(SCREENS.SWIPE)
   }
 
@@ -267,9 +278,27 @@ export default function App() {
     setWheel((prev) => ({ ...prev, places: prev.places.filter((r) => r.id !== restaurant.id) }))
   }
 
-  /** "Closed down?" on the result screen: remove it and go back to choose again. */
+  /** One card fewer before the current one: without this, going back to swiping would jump over a card. */
+  function keepSwipePlace(id) {
+    const index = visibleResults.findIndex((place) => place.id === id)
+    if (index !== -1 && index < swipeIndex) setSwipeIndex((i) => i - 1)
+  }
+
+  /** "Closed? Pick another" on the result screen: works without an account, for this visit only. */
+  function handleClosedToday() {
+    const { id } = chosenRestaurant
+    keepSwipePlace(id)
+    setClosedIds((prev) => new Set(prev).add(id))
+    handleRemovePick(chosenRestaurant)
+    setWheel((prev) => ({ ...prev, places: prev.places.filter((r) => r.id !== id) }))
+    setChosenRestaurant(null)
+    setScreen(resultBackTo)
+  }
+
+  /** "Hide for me" on the result screen: remove it and go back to choose again. */
   function handleRemoveChosen() {
     if (handleRemovePlace(chosenRestaurant) === false) return
+    keepSwipePlace(chosenRestaurant.id)
     setChosenRestaurant(null)
     setScreen(resultBackTo)
   }
@@ -313,6 +342,7 @@ export default function App() {
             <LoadingScreen
               placeLabel={shortPlaceLabel(filters.location?.label)}
               radiusKm={filters.maxDistanceKm}
+              mallName={onlyMallName}
               onCancel={handleCancelSearch}
               onUsePrevious={previousSearch ? handleUsePrevious : undefined}
               previousLabel={shortPlaceLabel(previousSearch?.filters.location?.label)}
@@ -353,6 +383,8 @@ export default function App() {
             locationLabel={shortPlaceLabel(filters.location?.label)}
             radiusKm={filters.maxDistanceKm}
             reachKm={resultsReachKm}
+            mallName={mall?.name}
+            mallMode={filters.mallMode}
             isNearby={filters.source === 'nearby'}
             currentIndex={swipeIndex}
             likedCount={likedRestaurants.length}
@@ -407,6 +439,7 @@ export default function App() {
             onFavourite={() => toggleFavourite(chosenRestaurant)}
             onBack={() => setScreen(resultBackTo)}
             onRemove={handleRemoveChosen}
+            onClosed={handleClosedToday}
             onStartOver={handleStartOver}
             onShowLibrary={() => setScreen(SCREENS.LIBRARY)}
           />

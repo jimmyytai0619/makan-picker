@@ -24,6 +24,8 @@
 
 - **Two ways to decide:** 👆 **Swipe** (Tinder style: right = yum, left = nope) or 🎡 **Roulette** over every place nearby
 - **Spin your picks:** after 2 likes, a *Spin* button appears (with confetti) so the wheel chooses between them
+- **In a mall:** type its name to search only inside it, the mall and nearby, or only outside; floors show when the map has them
+- **Closed? Pick another:** swap a place that turns out to be shut, no account needed
 - **Not this one:** take the winner off the wheel and spin again; *Put it back* undoes it
 - **Share:** send the winner with its map pin, or ask friends to choose from your picks
 - **Exact location:** see your pin on a small map and drag it to where you'll be; GPS waits a few seconds for its sharpest reading

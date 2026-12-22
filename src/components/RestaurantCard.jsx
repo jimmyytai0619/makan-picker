@@ -33,8 +33,15 @@ export default function RestaurantCard({ restaurant, minHeight }) {
     sourceUrl,
     savedFrom,
     website,
+    mallName,
+    mallHours,
+    floor,
+    unit,
   } = restaurant
-  const openStatus = useOpeningStatus(restaurant)
+  // Most shops in a mall have no hours on the map, so go by the mall's.
+  const usesMallHours = !openingHours && Boolean(mallHours)
+  const openStatus = useOpeningStatus(usesMallHours ? { openingHours: mallHours } : restaurant)
+  const inMall = [mallName, floor, unit && `Lot ${unit}`, mallName && !floor && !unit && 'floor not listed'].filter(Boolean).join(' · ')
   const style = placeLook(restaurant)
 
   // Real address from OSM, or the nearest road looked up from the map point.
@@ -69,13 +76,14 @@ export default function RestaurantCard({ restaurant, minHeight }) {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {openStatus === 'open' && <span className={`${chip} bg-candy-mint text-emerald-800`}>🟢 Scheduled open</span>}
-          {openStatus === 'closed' && <span className={`${chip} bg-slate-100 text-slate-500`}>🌙 Scheduled closed</span>}
+          {openStatus === 'open' && <span className={`${chip} bg-candy-mint text-emerald-800`}>{usesMallHours ? '🟢 Mall open, shop hours unknown' : '🟢 Scheduled open'}</span>}
+          {openStatus === 'closed' && <span className={`${chip} bg-slate-100 text-slate-500`}>{usesMallHours ? '🌙 Mall scheduled closed' : '🌙 Scheduled closed'}</span>}
           {openStatus === 'unknown' && <span className={`${chip} bg-slate-100 text-slate-600`}>Hours unknown</span>}
           {/* `!= null` catches both null and undefined, but NOT 0 */}
           {distanceInKm != null && (
             <span className={`${chip} bg-candy-sky text-sky-900`}>🧭 {formatDistance(distanceInKm)} straight-line</span>
           )}
+          {inMall && <span className={`${chip} bg-candy-pink-soft text-plum`}>🏬 {inMall}</span>}
           {cuisine && <span className={`${chip} bg-candy-lilac text-violet-900`}>🍽️ {cuisine}</span>}
           {rating != null && <span className={`${chip} bg-candy-butter text-amber-900`}>⭐ {rating.toFixed(1)}</span>}
           {priceLevel != null && (
@@ -84,6 +92,7 @@ export default function RestaurantCard({ restaurant, minHeight }) {
         </div>
 
         {openingHours && <p className="text-xs font-semibold text-plum/70">🕒 {openingHours}</p>}
+        {usesMallHours && <p className="text-xs font-semibold text-plum/70">🕒 Mall hours: {mallHours}</p>}
 
         {/* Link pills: Google has the photos and reviews that OpenStreetMap doesn't */}
         <div className="flex flex-wrap gap-2">

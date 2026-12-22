@@ -54,6 +54,8 @@ export default function SwipeScreen({
   locationLabel,
   radiusKm,
   reachKm = null,
+  mallName,
+  mallMode,
   isNearby,
   isFavourite,
   onFavourite,
@@ -155,7 +157,8 @@ export default function SwipeScreen({
   }, [isDone, exit, canUndo, onUndo])
 
   // --- Case 1: nothing to show ---
-  if (restaurants.length === 0) return <EmptyResults reason={emptyReason} craving={craving} onBack={onBack} />
+  const onlyInMall = Boolean(mallName) && mallMode === 'only'
+  if (restaurants.length === 0) return <EmptyResults reason={emptyReason} craving={craving} mallName={onlyInMall ? mallName : undefined} onBack={onBack} />
 
   // --- Case 2: you've seen every card ---
   if (isDone) {
@@ -232,10 +235,11 @@ export default function SwipeScreen({
 
       {isNearby && (
         <p className="text-xs font-semibold text-plum/70">
-          {restaurants.length} mapped place{restaurants.length === 1 ? '' : 's'} within {reachKm !== null ? `about ${reachKm}` : radiusKm} km of {locationLabel}.{' '}
+          {restaurants.length} mapped place{restaurants.length === 1 ? '' : 's'}{' '}
+          {onlyInMall ? `inside ${mallName}` : `within ${reachKm !== null ? `about ${reachKm}` : radiusKm} km of ${locationLabel}${mallName && mallMode === 'outside' ? ', outside the mall' : ''}`}.{' '}
           {/* Busy area: the map stops at its most places, nearest first, before the chosen distance. */}
           {reachKm !== null && `It's a busy area, so the map only goes this far, not the full ${radiusKm} km. `}
-          {restaurants.length === 1 ? 'Only one matches; try clearing your craving or increasing the radius.' : ''}
+          {restaurants.length === 1 ? `Only one matches; try clearing your craving or ${onlyInMall ? 'choosing "Mall + nearby"' : 'increasing the radius'}.` : ''}
         </p>
       )}
       <div className="relative" style={{ minHeight: cardHeight ? stackHeightFor(cardHeight) : undefined, transition: 'min-height 250ms ease-out' }}>

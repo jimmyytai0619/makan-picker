@@ -1,6 +1,7 @@
 /**
  * Adds `openStatus` ('open' | 'closed' | 'unknown') to every place,
- * by reading OSM opening_hours text like "Mo-Su 10:00-22:00".
+ * by reading OSM opening_hours text like "Mo-Su 10:00-22:00". A shop in a mall
+ * without hours of its own goes by the mall's: it can't be open when the mall is shut.
  *
  * The library is BIG, so import() downloads it only when a search needs it.
  * This is called "lazy loading" or "code splitting".
@@ -10,7 +11,7 @@ export async function addOpenStatus(places, now = new Date()) {
 
   return places.map((place) => ({
     ...place,
-    openStatus: getOpenStatus(opening_hours, place.openingHours, malaysiaWallTime(now)),
+    openStatus: getOpenStatus(opening_hours, place.openingHours ?? place.mallHours, malaysiaWallTime(now)),
   }))
 }
 
