@@ -368,3 +368,10 @@ for (const size of [{ width: 320, height: 568 }, { width: 390, height: 664 }]) {
     await noSideScroll()
   })
 }
+
+test('after a win, "Spin again" and "Not this one" clear the bar at the bottom of iPhone Safari', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 })
+  await openWheelOf(page, 13)
+  await spinWheel(page)
+  for (const name of ['Spin again 🎡', '✕ Not this one']) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+})
