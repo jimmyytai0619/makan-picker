@@ -13,7 +13,7 @@ import { useBackButton } from './hooks/useBackButton'
 import { SEARCHING } from './utils/screenPath'
 import { AccountBar, AccountError, SignInPrompt } from './components/AccountBar'
 import PetTable from './components/PetTable'
-import PixelBowl, { LcdBowl } from './components/PixelBowl'
+import Logo from './components/Logo'
 import { cleanFilters, readStored, writeStored, loadPreviousSearch, validPlaces } from './utils/preferences'
 import { ALL_PLACE_TYPES } from './data/placeTypes'
 import { shortPlaceLabel } from './utils/address'
@@ -488,7 +488,7 @@ export default function App() {
             // Library and My Cafes: a small header, so the lists start near the top.
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
               <h1 className="flex items-center gap-2 text-xl font-black tracking-tight text-plum">
-                <LcdBowl mood="normal" className="w-13 p-1.5!" />
+                <Logo className="w-11" />
                 Makan Apa?
               </h1>
               <AccountBar account={account} />
@@ -514,8 +514,9 @@ export default function App() {
               </div>
             </>
           ) : (
-            <p className="flex items-center justify-center gap-2 text-xl font-black tracking-tight text-plum [--lcd-ink-light:var(--color-candy-pink)] [--lcd-ink:var(--color-plum)]">
-              <span className="w-8" aria-hidden="true"><PixelBowl mood="happy" /></span>
+            <p className="flex items-center justify-center gap-2 text-xl font-black tracking-tight text-plum">
+              {/* Taller than the line of text: the negative margin keeps every screen below where it was. */}
+              <Logo className="-my-1.5 w-10" />
               Makan Apa?
             </p>
           )}
