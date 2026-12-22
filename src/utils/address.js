@@ -100,6 +100,27 @@ export function shortPlaceLabel(label) {
   return `${cutAtWord(parts[0], Math.max(room, 12))}…${state ? `, ${state}` : ''}`
 }
 
+/**
+ * A search result in two parts: its name, and a short address under it.
+ * "Cheras Traders Square, Balakong, Cheras, Kajang Municipal Council, Hulu
+ * Langat, Selangor, Malaysia" -> "Cheras Traders Square" + "Balakong, Cheras, Selangor".
+ *
+ * @param {string | null | undefined} label
+ * @returns {{ name: string, address: string }}  address is '' when the map has none
+ */
+export function placeNameAndAddress(label) {
+  const raw = (label ?? '').split(',').map((part) => part.trim()).filter(Boolean)
+  // A house number is a part of its own: "168, Jalan Bukit Bintang" -> "168 Jalan Bukit Bintang".
+  const joined = []
+  for (let i = 0; i < raw.length; i++) {
+    if (/^\d{1,4}[a-z]?(-\w{1,3})?$/i.test(raw[i]) && raw[i + 1] && !/^\d+$/.test(raw[i + 1])) joined.push(`${raw[i]} ${raw[++i]}`)
+    else joined.push(raw[i])
+  }
+  const [name = '', ...rest] = joined
+  const parts = [...new Set(rest.map((part) => part.replace(TERRITORY, '')))].filter((part) => !NOISE_PART.test(part) && part !== name)
+  return { name, address: (parts.length <= 3 ? parts : [parts[0], parts[1], parts.at(-1)]).join(', ') }
+}
+
 // About 2 lines on a phone. Longer names wrapped onto 3 or 4 lines.
 const MAX_LABEL = 40
 

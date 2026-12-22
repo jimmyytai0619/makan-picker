@@ -403,7 +403,7 @@ test('moving the pin searches from exactly where it was put', async ({ page }) =
   await page.mouse.move(box.x + 30, box.y + 150, { steps: 6 })
   await page.mouse.up()
   await page.getByRole('button', { name: 'Use this spot' }).click()
-  await expect(page.getByText('📍 Jalan Baru, Taman Desa')).toBeVisible()
+  await expect(page.getByText('📍 Jalan Baru', { exact: true })).toBeVisible()
   const after = await saved()
   expect(after.lat).toBeCloseTo(before.lat, 5)
   expect((after.lng - before.lng) * 111195 * Math.cos(before.lat * Math.PI / 180)).toBeGreaterThan(474)
@@ -446,13 +446,13 @@ test('a new area search clears the old answers first, so they cannot be tapped b
   const box = page.getByPlaceholder('e.g. Cheras, SS15, Mid Valley')
   await box.fill('First')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(page.getByRole('button', { name: /First, Kuala Lumpur/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /First Kuala Lumpur/ })).toBeVisible()
   await box.fill('Second')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(page.getByRole('button', { name: /First, Kuala Lumpur/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /First Kuala Lumpur/ })).toHaveCount(0)
   await expect.poll(() => Boolean(release)).toBe(true)
   release()
-  await expect(page.getByRole('button', { name: /Second, Kuala Lumpur/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Second Kuala Lumpur/ })).toBeVisible()
 })
 
 test('in a mall: only inside, with nearby, or outside, and a closed shop can be swapped', async ({ page }) => {
@@ -717,3 +717,19 @@ for (const size of [{ width: 320, height: 568 }, { width: 390, height: 664 }]) {
     await expect(page.getByText('2 places on the wheel')).toBeVisible()
   })
 }
+
+test('a name typed slightly wrong still finds the place, shown as a name and a short address', async ({ page }) => {
+  await mockMap(page)
+  const full = 'Cheras Traders Square, Balakong, Cheras, Kajang Municipal Council, Hulu Langat, Selangor, 43200, Malaysia'
+  await page.route('**/nominatim.openstreetmap.org/search?**', route => route.fulfill({ json: [] }))
+  await page.route('**/photon.komoot.io/**', route => route.fulfill({ json: { features: [{ properties: { name: 'Cheras Traders Square', osm_type: 'W', osm_id: 7, countrycode: 'MY', city: 'Kajang' } }] } }))
+  await page.route('**/nominatim.openstreetmap.org/lookup?**', route => route.fulfill({ json: [{ osm_type: 'way', osm_id: 7, lat: '3.1015', lon: '101.6851', category: 'landuse', type: 'commercial', display_name: full }] }))
+  await page.goto('/')
+  await page.getByPlaceholder('e.g. Cheras, SS15, Mid Valley').fill('cheras trader square')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(page.getByText('Did you mean one of these?')).toBeVisible()
+  await expect(page.getByText('Balakong, Cheras, Selangor', { exact: true })).toBeVisible()
+  await expect(page.getByText('Kajang Municipal Council')).toHaveCount(0)
+  await page.getByRole('button', { name: /Cheras Traders Square/ }).click()
+  await expect(page.getByText('📍 Cheras Traders Square', { exact: true })).toBeVisible()
+})

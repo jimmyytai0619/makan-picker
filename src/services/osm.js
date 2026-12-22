@@ -22,6 +22,10 @@ import { formatFloor, isInMall, outlineFromGeojson } from '../utils/mall'
 
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search'
 const NOMINATIM_REVERSE_URL = 'https://nominatim.openstreetmap.org/reverse'
+const NOMINATIM_LOOKUP_URL = 'https://nominatim.openstreetmap.org/lookup'
+// Same map, run by komoot, free for light use. Unlike Nominatim it forgives spelling mistakes.
+const PHOTON_URL = 'https://photon.komoot.io/api/'
+const MALAYSIA_BOX = '99.5,0.8,119.4,7.5'
 const PLACES_API_URL = '/api/places' // same website, so no CORS problems
 
 // Bump this whenever api/places.js starts sending new data. It changes the URL,
@@ -65,7 +69,8 @@ function politely(task) {
  * user can pick the right one (there are many "Taman Connaught"-like names).
  *
  * @param {string} text  e.g. "Bandar Tun Hussein Onn"
- * @returns {Promise<import('../models').ChosenLocation[]>}
+ * @returns {Promise<import('../models').ChosenLocation[] & { isClosest?: boolean }>}
+ *   isClosest: nothing has exactly this name, so these are the nearest spellings
  */
 export async function geocode(text) {
   // URLSearchParams builds "?q=...&format=..." and escapes spaces/symbols for us.
@@ -97,6 +102,12 @@ export async function geocode(text) {
     results = await ask()
   }
 
+  let isClosest = false
+  if (Array.isArray(results) && results.length === 0) {
+    results = await closestSpellings(params.get('q')).catch(() => []) // an extra: without it "no place found" is right
+    isClosest = results.length > 0
+  }
+
   // "Mid Valley", "KLCC" and "Gurney Paragon" find only a station or bus stop
   // named after the mall. Asking for "Mid Valley mall" finds the mall itself.
   if (mayHideAMall(results, params.get('q'))) {
@@ -105,7 +116,48 @@ export async function geocode(text) {
     results = [...results, ...nearbyMalls(malls, results)]
   }
 
-  return locationCandidates(results, malaysianQuery(text))
+  const found = locationCandidates(results, malaysianQuery(text))
+  if (isClosest && found.length > 0) found.isClosest = true
+  return found
+}
+
+const letters = (text) => (text ?? '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+
+/** How much of what was typed is in the name, 0 to 1, counted in pairs of letters ("trader" is all in "traders"). */
+export function spellingMatch(typed, name) {
+  const [a, b] = [letters(typed), letters(name)]
+  if (a.length < 2) return 0
+  let found = 0
+  for (let i = 0; i < a.length - 1; i++) if (b.includes(a.slice(i, i + 2))) found++
+  return found / (a.length - 1)
+}
+
+// Driveways and car park entrances named after the place.
+const PHOTON_SKIP = new Set(['service', 'footway', 'steps', 'parking', 'parking_entrance', 'parking_space'])
+const OSM_LETTERS = new Set(['N', 'W', 'R'])
+
+/**
+ * "cheras trader square" -> Cheras Traders Square. Photon finds the place, then
+ * Nominatim gives the same details as a normal search (outline, hours, area).
+ */
+async function closestSpellings(text) {
+  const response = await fetchWithTimeout(`${PHOTON_URL}?${new URLSearchParams({ q: text, limit: '10', lang: 'en', bbox: MALAYSIA_BOX })}`)
+  if (!response.ok) return []
+  const features = (await response.json())?.features
+  if (!Array.isArray(features)) return []
+  const ids = features
+    .map((feature) => feature?.properties ?? {})
+    .filter((p) => p.countrycode === 'MY' && OSM_LETTERS.has(p.osm_type) && Number.isSafeInteger(p.osm_id) && !PHOTON_SKIP.has(p.osm_value))
+    .filter((p) => spellingMatch(text, [p.name, p.district, p.city, p.state].join(' ')) >= 0.7)
+    .map((p) => `${p.osm_type}${p.osm_id}`)
+    .slice(0, 6)
+  if (ids.length === 0) return []
+  const lookup = new URLSearchParams({ osm_ids: ids.join(','), format: 'jsonv2', 'accept-language': 'en', polygon_geojson: '1', polygon_threshold: '0.00005', extratags: '1' })
+  const details = await politely(() => fetchWithTimeout(`${NOMINATIM_LOOKUP_URL}?${lookup}`))
+  const places = details.ok ? await details.json() : []
+  if (!Array.isArray(places)) return []
+  const order = (place) => ids.indexOf(`${String(place.osm_type)[0].toUpperCase()}${place.osm_id}`)
+  return places.sort((a, b) => order(a) - order(b)) // Photon's order: closest spelling first
 }
 
 const mallOutline = (r) => (r?.category === 'shop' && r.type === 'mall' ? outlineFromGeojson(r.geojson) : null)
@@ -159,7 +211,8 @@ const MALAYSIAN_WORDS = [
   [/\bsg\b\.?/gi, 'Sungai'],
   [/\blrg\b\.?/gi, 'Lorong'],
   [/\bgeorgetown\b/gi, 'George Town'],
-  [/\bmidvalley\b/gi, 'Mid Valley'],
+  [/\bmid\s?val+e?y\b/gi, 'Mid Valley'],
+  [/\bpavill?ion\b/gi, 'Pavilion'],
   [/^bangi$/i, 'Bandar Baru Bangi'], // on its own the map only knows the old station, 7 km from the town
 ]
 

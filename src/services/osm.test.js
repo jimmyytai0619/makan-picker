@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { geocode, isMarkedClosed, SEARCH_GRID_DEGREES, locationCandidates, malaysianQuery, searchNearbyPlaces, toSearchGrid } from './osm'
+import { geocode, isMarkedClosed, spellingMatch, SEARCH_GRID_DEGREES, locationCandidates, malaysianQuery, searchNearbyPlaces, toSearchGrid } from './osm'
 import { SEARCH_MARGIN_METERS } from '../../api/places'
 import { distanceInKm } from '../utils/geo'
 
@@ -420,5 +420,42 @@ describe('malls', () => {
     const closed = (name, opening_hours) => isMarkedClosed({ name, opening_hours })
     expect([closed('Kopi Lama (Closed)'), closed('Kopi Lama [permanently closed]'), closed('Kedai Ali (Tutup)'), closed('Kopi', 'off'), closed('Kopi', 'closed "renovation"')]).toEqual([true, true, true, true, true])
     expect([closed('Kopi Lama'), closed('Nasi Ayam (Closed on Mondays)'), closed('Kopi', 'Mo-Su 10:00-22:00; We off'), isMarkedClosed({})]).toEqual([false, false, false, false])
+  })
+})
+
+describe('a name typed slightly wrong', () => {
+  const feature = (name, id, extra = {}) => ({ properties: { name, osm_type: 'W', osm_id: id, countrycode: 'MY', city: 'Kajang', osm_value: 'commercial', ...extra } })
+  const detail = (name, id, type = 'commercial') => ({ osm_type: 'way', osm_id: id, lat: '3.03', lon: String(101.76 + id / 1000), category: 'landuse', type, display_name: `${name}, Kajang, Selangor, Malaysia` })
+  async function search(text, { photon, lookup = [], exact = [] }) {
+    vi.useFakeTimers()
+    const asked = []
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      asked.push(String(url))
+      if (String(url).includes('photon')) return photon instanceof Error ? Promise.reject(photon) : answer(200, { features: photon })
+      return answer(200, String(url).includes('/lookup') ? lookup : exact)
+    }))
+    const result = geocode(text)
+    await vi.runAllTimersAsync()
+    return { list: await result, asked }
+  }
+  it('finds Cheras Traders Square from "cheras trader square", closest spelling first', async () => {
+    const { list, asked } = await search('cheras trader square', {
+      photon: [feature('Cheras Traders Square', 1), feature('Car park', 2, { osm_value: 'service' }), feature('Jalan Dataran Cheras 9', 3), feature('Cheras Traders Square', 4, { countrycode: 'SG' })],
+      lookup: [detail('Cheras Traders Square', 1)],
+    })
+    expect(list.map((place) => place.label.split(',')[0])).toEqual(['Cheras Traders Square'])
+    expect(list.isClosest).toBe(true)
+    expect(new URL(asked.find((url) => url.includes('/lookup'))).searchParams.get('osm_ids')).toBe('W1')
+  })
+  it('is not asked when the exact name exists, and a failure only means nothing was found', async () => {
+    const found = await search('Cheras Traders Square', { photon: [], exact: [detail('Cheras Traders Square', 1, 'mall')].map((place) => ({ ...place, category: 'place' })) })
+    expect(found.asked.some((url) => url.includes('photon'))).toBe(false)
+    expect(found.list.isClosest).toBeUndefined()
+    expect((await search('qqqq', { photon: new Error('offline') })).list).toEqual([])
+  })
+  it('measures how close two spellings are', () => {
+    expect(spellingMatch('cheras trader square', 'Cheras Traders Square')).toBeGreaterThan(0.9)
+    expect(spellingMatch('taman conaught', 'Taman Connaught')).toBeGreaterThan(0.9)
+    expect(spellingMatch('cheras trader square', 'Jalan Dataran Cheras 9')).toBeLessThan(0.7)
   })
 })

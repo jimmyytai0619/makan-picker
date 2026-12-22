@@ -2,11 +2,23 @@ import { useRef, useState } from 'react'
 import PinMap from './PinMap'
 import { geocode, reverseGeocode } from '../services/osm'
 import { isInMall } from '../utils/mall'
-import { googleMapsPlaceUrl, shortPlaceLabel } from '../utils/address'
+import { googleMapsPlaceUrl, placeNameAndAddress } from '../utils/address'
 import { getCurrentPosition, gpsWarnings } from '../utils/geo'
 import { formatDistance, formatTimeAgo } from '../utils/format'
 
 const PIN_LABEL = 'Pin on the map'
+
+/** One answer: the name, then a short address, then what kind of place it is. */
+function PlaceLines({ location }) {
+  const { name, address } = placeNameAndAddress(location.label)
+  return (
+    <span className="block [overflow-wrap:anywhere]">
+      <span className="block font-extrabold">{name}</span>
+      {address && <span className="block text-sm font-semibold text-plum/75">{address}</span>}
+      <span className="block text-xs font-normal text-plum/70">{location.locationType}</span>
+    </span>
+  )
+}
 
 /**
  * Lets the user choose WHERE to search: type an area, or use GPS.
@@ -106,10 +118,12 @@ export default function LocationPicker({ value, onChange }) {
 
   if (value) {
     const isGps = value.label === 'My current location'
+    const chosen = placeNameAndAddress(value.label)
     return (
       <div className="flex flex-col gap-2 rounded-2xl border-2 border-plum/25 bg-candy-pink-soft/60 p-3">
-        <span className="block font-bold text-plum" title={isGps ? undefined : value.label}>
-          📍 {isGps ? 'My GPS position' : shortPlaceLabel(value.label)}
+        <span className="block text-plum [overflow-wrap:anywhere]" title={isGps ? undefined : value.label}>
+          <span className="block font-extrabold">📍 {isGps ? 'My GPS position' : chosen.name}</span>
+          {!isGps && chosen.address && <span className="block text-xs font-semibold text-plum/70">{chosen.address}</span>}
         </span>
         {isGps && (
           <span className="block text-xs font-semibold text-plum/70">
@@ -178,7 +192,7 @@ export default function LocationPicker({ value, onChange }) {
 
       {error && <p className="text-sm font-semibold text-rose-500">{error}</p>}
 
-      {results.length > 0 && <p className="text-sm font-bold text-plum/70">Tap the correct place below. You'll see it on a map next. Not here? Add the city, like "Kampung Baru Ipoh".</p>}
+      {results.length > 0 && <p className="text-sm font-bold text-plum/70">{results.isClosest ? 'Nothing has exactly that name. Did you mean one of these?' : 'Tap the correct place. Not here? Add the city, like "Kampung Baru Ipoh".'}</p>}
       {results.length > 0 && (
         <ul className="divide-y divide-candy-pink-soft overflow-hidden rounded-2xl border-2 border-plum bg-white">
           {results.map((r) => (
@@ -188,8 +202,7 @@ export default function LocationPicker({ value, onChange }) {
                 onClick={() => handlePick(r)}
                 className="w-full px-4 py-3 text-left font-semibold text-plum hover:bg-candy-pink-soft/60"
               >
-                <span className="block">{r.label}</span>
-                <span className="block text-xs font-normal text-plum/70">{r.locationType}</span>
+                <PlaceLines location={r} />
               </button>
             </li>
           ))}

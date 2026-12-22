@@ -14,7 +14,7 @@ const PLAY_STYLES = [
 const QUICK_CRAVINGS = [
   ['nasi lemak', 'rice'],
   ['mamak', 'roti'],
-  ['laksa', 'noodles'],
+  ['bingsu', 'bingsu'],
   ['dim sum', 'dimsum'],
   ['bubble tea', 'boba'],
   ['western', 'steak'],
@@ -225,7 +225,7 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
             onChange={(e) => setCuisineKeyword(e.target.value)}
             className={inputClass}
           />
-          <span className="px-1 text-xs text-plum/70">Separate with commas. Matches any of them.</span>
+          <span className="px-1 text-xs text-plum/70">{cravingList(cuisineKeyword).includes('bingsu') ? 'Few places list bingsu on the map, so dessert cafes are shown too.' : 'Separate with commas. Matches any of them.'}</span>
         </label>
         <div className="-mt-3 flex flex-wrap gap-2" role="group" aria-label="Quick cravings">
           {QUICK_CRAVINGS.map(([food, drawing]) => {

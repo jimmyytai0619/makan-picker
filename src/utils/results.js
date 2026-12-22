@@ -11,6 +11,12 @@ function parseKeywords(text) {
     .filter(Boolean) // removes empty strings
 }
 
+// Words a place may use instead. Hardly any place has "bingsu" in its name on the
+// map (none in 5 of 6 busy areas, Dec 2026), but the dessert cafes that sell it are there.
+const ALSO_MEANS = {
+  bingsu: ['bingsoo', 'hanbing', 'shaved ice', 'snow ice', 'dessert'],
+}
+
 /**
  * True if the place's name, cuisine or kind ("ice cream", "bakery"…) contains ANY keyword.
  * Filtering happens here in the browser, NOT in the Overpass query,
@@ -25,7 +31,7 @@ export function matchesKeywords(place, keywordText) {
 
   const kind = place.category?.replaceAll('_', ' ') ?? '' // "ice_cream" -> "ice cream"
   const searchable = `${place.name} ${place.cuisine ?? ''} ${kind}`.toLowerCase()
-  return keywords.some((k) => searchable.includes(k))
+  return keywords.some((k) => [k, ...(ALSO_MEANS[k] ?? [])].some((word) => searchable.includes(word)))
 }
 
 /**

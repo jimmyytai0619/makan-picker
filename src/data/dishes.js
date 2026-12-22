@@ -20,6 +20,7 @@ export const DISHES = [
   [/\btacos?\b|\bmexican\b/, 'wrap', 'bg-candy-butter'],
   [/\bpasta\b|\bitalian\b|\bspaghetti\b/, 'noodles', 'bg-candy-orchid'],
   [/\bvegetarian\b|\bvegan\b|\bsalad\b|素食/, 'salad', 'bg-candy-orchid'],
+  [/\bbing ?s(u|oo)\b|\bpatbingsu\b|\bhanbing\b|\bshaved ice\b|\bsnow ?ice\b/, 'bingsu', 'bg-candy-sky'],
   [/\bcendol\b|\bais kacang\b|\bdesserts?\b|甜品/, 'cendol', 'bg-candy-sky'],
   [/\bice ?cream\b|\bgelato\b/, 'iceCream', 'bg-candy-sky'],
   [/\bcakes?\b/, 'cake', 'bg-candy-pink-soft'],
