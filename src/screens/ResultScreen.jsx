@@ -1,5 +1,8 @@
 import RestaurantCard from '../components/RestaurantCard'
 import Confetti from '../components/Confetti'
+import PixelBowl from '../components/PixelBowl'
+import ShareButton from '../components/ShareButton'
+import { placeShareText } from '../utils/share'
 
 /**
  * The winner! With directions in Google Maps or Waze.
@@ -30,57 +33,65 @@ export default function ResultScreen({ restaurant, isFavourite, onFavourite, onB
     : `https://waze.com/ul?q=${encodeURIComponent(restaurant.name)}`
 
   return (
-    <div className="relative flex flex-1 flex-col gap-5">
+    <div className="relative flex flex-1 flex-col gap-4">
       {isWinner && <Confetti />}
 
       {onBack && (
         <button
           onClick={onBack}
-          className="self-start rounded-full bg-white px-4 py-2 text-sm font-extrabold text-plum shadow-sm ring-1 ring-candy-pink-soft"
+          className="soft-button self-start rounded-full bg-white px-4 py-2 text-sm font-extrabold text-plum"
         >
           {isWinner ? '← Back' : '← Back to Library'}
         </button>
       )}
 
-      {isWinner && <p className="animate-pop text-center text-2xl font-black text-plum">Today you're eating at… 🎉</p>}
-
-      <button onClick={onFavourite} aria-pressed={isFavourite} className="rounded-full bg-white py-3 font-extrabold text-candy-pink">{isFavourite ? '★ Saved to favourites' : '☆ Save favourite'}</button>
-
-      {isWinner && onShowLibrary && <button onClick={onShowLibrary} className="text-sm font-bold text-candy-pink">Open saved places in Library →</button>}
+      {isWinner && (
+        <div className="lcd flex animate-pop items-center justify-center gap-3 rounded-2xl px-3 py-2 text-[var(--lcd-ink)]">
+          <span className="w-12 shrink-0" aria-hidden="true"><PixelBowl mood="happy" /></span>
+          <p className="text-lg leading-snug font-black">Today you're eating at…</p>
+        </div>
+      )}
 
       <RestaurantCard restaurant={restaurant} />
 
-      <div className="mt-auto flex flex-col gap-3">
-        {/* Sized so "🗺️ Google Maps" fits inside its outline, even on a 320 px phone. */}
-        <div className="grid grid-cols-2 gap-3">
-          <a
-            href={mapsUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="sticker-button rounded-full bg-candy-pink whitespace-nowrap px-2 py-4 text-center text-sm font-black text-white min-[360px]:text-[15px] min-[400px]:text-base hover:bg-candy-pink-deep"
-          >
-            🗺️ Google Maps
-          </a>
-          <a
-            href={wazeUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="sticker-button rounded-full bg-candy-blue whitespace-nowrap px-2 py-4 text-center text-sm font-black text-white min-[360px]:text-[15px] min-[400px]:text-base"
-          >
-            🚗 Waze
-          </a>
-        </div>
-        {isWinner && <button
-          onClick={onStartOver}
-          className="rounded-full bg-white py-3 font-extrabold text-plum shadow-sm ring-1 ring-candy-pink-soft transition active:scale-95"
+      {/* Directions stay on screen while scrolling. Sized so "🗺️ Google Maps" fits inside its outline, even on a 320 px phone. */}
+      <div className="sticky bottom-3 z-10 mt-auto grid grid-cols-2 gap-3">
+        <a
+          href={mapsUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="sticker-button rounded-full bg-candy-pink whitespace-nowrap px-2 py-4 text-center text-sm font-black text-white min-[360px]:text-[15px] min-[400px]:text-base hover:bg-candy-pink-deep"
         >
-          ↺ Start over
-        </button>}
+          🗺️ Google Maps
+        </a>
+        <a
+          href={wazeUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="sticker-button rounded-full bg-candy-blue whitespace-nowrap px-2 py-4 text-center text-sm font-black text-white min-[360px]:text-[15px] min-[400px]:text-base"
+        >
+          🚗 Waze
+        </a>
+      </div>
+
+      <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-2 gap-3">
+          <button onClick={onFavourite} aria-pressed={isFavourite} aria-label={isFavourite ? 'Saved to favourites' : 'Save favourite'} className={`soft-button rounded-full px-2 py-2.5 text-sm font-extrabold text-plum ${isFavourite ? 'bg-candy-butter' : 'bg-white'}`}>
+            {isFavourite ? '★ Saved' : '☆ Save'}
+          </button>
+          <ShareButton text={placeShareText(restaurant)}>📤 Share</ShareButton>
+        </div>
+        {isWinner && (
+          <button onClick={onStartOver} className="soft-button rounded-full bg-white py-3 font-extrabold text-plum">
+            ↺ Start over
+          </button>
+        )}
+        {isWinner && onShowLibrary && <button onClick={onShowLibrary} className="min-h-11 text-sm font-bold text-candy-pink-deep">Open saved places in Library →</button>}
         {/* People often only find out it closed when they check Google Maps, so let them remove it here too. */}
         {onRemove && restaurant.category !== 'saved' && (
           <button
             onClick={onRemove}
-            className="self-center rounded-full bg-white/80 px-3 py-1.5 text-xs font-extrabold text-plum/70 ring-1 ring-candy-pink-soft transition hover:text-candy-pink active:scale-95"
+            className="soft-button self-center rounded-full bg-white px-3 py-1.5 text-xs font-extrabold text-plum/70 hover:text-candy-pink"
           >
             🚫 Hide for me
           </button>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import LocationPicker from '../components/LocationPicker'
 import { shortPlaceLabel } from '../utils/address'
 
@@ -8,7 +8,14 @@ const PLAY_STYLES = [
 ]
 
 // One tap adds (or removes) a craving in the text box.
-const QUICK_CRAVINGS = ['nasi lemak', 'mamak', 'laksa', 'dim sum', 'bubble tea', 'western']
+const QUICK_CRAVINGS = [
+  ['nasi lemak', '🍛'],
+  ['mamak', '🫓'],
+  ['laksa', '🍜'],
+  ['dim sum', '🥟'],
+  ['bubble tea', '🧋'],
+  ['western', '🥩'],
+]
 
 const cravingList = (text) => text.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean)
 
@@ -18,8 +25,8 @@ function toggleCraving(text, food) {
 }
 
 const inputClass =
-  'rounded-2xl border-0 bg-cream px-4 py-3 font-semibold text-plum ring-1 ring-candy-pink-soft ' +
-  'placeholder:font-normal placeholder:text-plum/40 focus:outline-none focus:ring-2 focus:ring-candy-pink'
+  'field rounded-2xl bg-cream px-4 py-3 font-semibold text-plum ' +
+  'placeholder:font-normal placeholder:text-plum/50'
 
 /**
  * The start screen: how to decide (swipe or roulette), where, and any craving.
@@ -34,7 +41,7 @@ const inputClass =
  *   onShowRemoved: () => void,
  * }} props
  */
-export default function FilterScreen({ initialFilters, signedIn = false, recentCount = 0, savedCount, removedCount, isSearching, error, onSearch, onShowRemoved, onFiltersChange, onRetry, previousSearch, onUsePrevious }) {
+export default function FilterScreen({ initialFilters, signedIn = false, recentCount = 0, savedCount, removedCount, isSearching, error, onSearch, onShowRemoved, onFiltersChange, ideaToUse, onIdeaUsed, onRetry, previousSearch, onUsePrevious }) {
   const [playStyle, setPlayStyle] = useState(initialFilters.playStyle)
   const [source, setSource] = useState(initialFilters.source)
   const [location, setLocation] = useState(initialFilters.location)
@@ -46,6 +53,16 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
   useEffect(() => {
     onFiltersChange?.({ playStyle, source, location, maxDistanceKm, cuisineKeyword, hideClosed, avoidRecent })
   }, [playStyle, source, location, maxDistanceKm, cuisineKeyword, hideClosed, avoidRecent, onFiltersChange])
+
+  // The toy's food idea was tapped: put it in the craving box and show that it's there.
+  const cravingRef = useRef(null)
+  useEffect(() => {
+    if (!ideaToUse) return
+    setCuisineKeyword(ideaToUse)
+    onIdeaUsed()
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    cravingRef.current?.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' })
+  }, [ideaToUse]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const isNearby = source === 'nearby'
   const canSearch = !isSearching && (isNearby ? location !== null : savedCount > 0)
@@ -80,7 +97,7 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
                 className={`relative rounded-[1.75rem] p-4 text-left transition active:scale-95 ${
                   isSelected
                     ? 'border-3 border-plum bg-candy-pink text-white shadow-[0_5px_0_var(--color-plum)]'
-                    : 'border-3 border-plum/15 bg-white text-plum hover:border-plum/40'
+                    : 'border-3 border-plum bg-white text-plum hover:bg-cream'
                 }`}
               >
                 <span
@@ -105,8 +122,8 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
       </section>
 
       {/* 2. Where and what */}
-      <section aria-label="Where and what" className="flex flex-col gap-6 rounded-[2rem] border-2 border-plum/10 bg-white p-5">
-        <div className="grid grid-cols-2 gap-1 rounded-full bg-cream p-1 ring-1 ring-candy-pink-soft">
+      <section aria-label="Where and what" className="panel flex flex-col gap-6 rounded-[2rem] bg-white p-5">
+        <div className="grid grid-cols-2 gap-1 rounded-full border-2 border-plum bg-cream p-1">
           {[
             { id: 'nearby', label: '📍 Nearby' },
             { id: 'saved', label: `💖 My list (${savedCount})` },
@@ -117,7 +134,7 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
               onClick={() => setSource(option.id)}
               aria-pressed={source === option.id}
               className={`min-h-11 rounded-full py-2 text-sm font-extrabold transition ${
-                source === option.id ? 'bg-white text-candy-pink shadow-sm' : 'text-plum/70'
+                source === option.id ? 'bg-plum text-white' : 'text-plum/70'
               }`}
             >
               {option.label}
@@ -135,7 +152,7 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
             <label className="flex flex-col gap-2">
               <span className="flex items-baseline justify-between text-base font-black text-plum">
                 How far?
-                <span className="rounded-full bg-candy-pink-soft px-2.5 py-0.5 text-sm text-candy-pink-deep">{maxDistanceKm} km</span>
+                <span className="rounded-full border-2 border-plum bg-candy-butter px-2.5 py-0.5 text-sm text-plum">{maxDistanceKm} km</span>
               </span>
               {/* Capped at 10 km: bigger circles = thousands of results = slow free server */}
               <input
@@ -166,6 +183,7 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
             Craving <span className="font-semibold text-plum/60">(optional)</span>
           </span>
           <input
+            ref={cravingRef}
             type="text"
             placeholder="e.g. mamak, nasi lemak, bubble tea"
             value={cuisineKeyword}
@@ -175,7 +193,7 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
           <span className="px-1 text-xs text-plum/70">Separate with commas. Matches any of them.</span>
         </label>
         <div className="-mt-3 flex flex-wrap gap-2" role="group" aria-label="Quick cravings">
-          {QUICK_CRAVINGS.map((food) => {
+          {QUICK_CRAVINGS.map(([food, emoji]) => {
             const isOn = cravingList(cuisineKeyword).includes(food)
             return (
               <button
@@ -183,17 +201,18 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
                 type="button"
                 aria-pressed={isOn}
                 onClick={() => setCuisineKeyword(toggleCraving(cuisineKeyword, food))}
-                className={`min-h-9 rounded-full px-3 text-sm font-bold transition active:scale-95 ${
-                  isOn ? 'bg-candy-pink text-white' : 'bg-cream text-plum/80 ring-1 ring-candy-pink-soft hover:ring-candy-pink/50'
+                className={`min-h-10 rounded-full border-2 px-3 text-sm font-bold transition active:scale-95 ${
+                  isOn ? 'border-plum bg-candy-pink-deep text-white' : 'border-plum/25 bg-cream text-plum/80 hover:border-plum/60'
                 }`}
               >
+                <span aria-hidden="true">{emoji} </span>
                 {food}
               </button>
             )
           })}
         </div>
 
-        <div className="-mx-1 flex flex-col gap-1 border-t border-candy-pink-soft pt-4">
+        <div className="-mx-1 flex flex-col gap-1 border-t-2 border-dashed border-plum/25 pt-4">
           {isNearby && (
             <label className="flex cursor-pointer items-center justify-between gap-4 rounded-2xl px-1 py-2">
               <span>
@@ -223,7 +242,7 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
       </section>
 
       {error && <p className="rounded-2xl bg-rose-50 p-3 text-sm font-semibold text-rose-600">{error}<button type="button" onClick={onRetry} className="mt-2 block font-extrabold underline">Retry search</button></p>}
-      {previousSearch && <button type="button" onClick={onUsePrevious} className="rounded-2xl bg-white p-3 text-left text-sm ring-1 ring-candy-pink-soft"><span className="block font-extrabold">Reopen previous results: {shortPlaceLabel(previousSearch.filters.location?.label)}</span><span className="text-xs text-plum/70">Saved {new Date(previousSearch.updatedAt).toLocaleString()} · uses previous settings; map data may be older</span></button>}
+      {previousSearch && <button type="button" onClick={onUsePrevious} className="row rounded-2xl bg-white p-3 text-left text-sm"><span className="block font-extrabold">Reopen previous results: {shortPlaceLabel(previousSearch.filters.location?.label)}</span><span className="text-xs text-plum/70">Saved {new Date(previousSearch.updatedAt).toLocaleString()} · uses previous settings; map data may be older</span></button>}
 
       {removedCount > 0 && (
         <button type="button" onClick={onShowRemoved} className="self-center text-xs font-bold text-plum/70 hover:text-candy-pink">
@@ -231,10 +250,11 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
         </button>
       )}
 
-      {/* Stays on screen while scrolling, so starting is always one tap away. */}
-      <div className="sticky bottom-3 z-10 mt-auto flex flex-col items-center gap-2 pt-2">
+      {/* Once a search is possible it stays on screen while scrolling, so starting is
+          always one tap away. Before that it would only cover the choices. */}
+      <div className={`z-10 mt-auto flex flex-col items-center gap-2 pt-2 ${canSearch ? 'sticky bottom-3' : ''}`}>
         {searchHint && (
-          <p role="status" className="rounded-full bg-white/95 px-3 py-1.5 text-center text-xs font-semibold text-plum/75 shadow-sm ring-1 ring-candy-pink-soft">
+          <p role="status" className="rounded-full border-2 border-plum bg-white px-3 py-1.5 text-center text-xs font-bold text-plum">
             {searchHint}
           </p>
         )}

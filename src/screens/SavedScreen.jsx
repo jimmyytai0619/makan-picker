@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { LcdBowl } from '../components/PixelBowl'
 
 const PLATFORM_LABELS = {
   instagram: '📸 Instagram',
@@ -7,8 +8,8 @@ const PLATFORM_LABELS = {
 }
 
 const inputClass =
-  'rounded-2xl border-0 bg-cream px-4 py-3 font-semibold text-plum ring-1 ring-candy-pink-soft ' +
-  'placeholder:font-normal placeholder:text-plum/40 focus:outline-none focus:ring-2 focus:ring-candy-pink'
+  'field rounded-2xl bg-cream px-4 py-3 font-semibold text-plum ' +
+  'placeholder:font-normal placeholder:text-plum/50'
 const pill = 'rounded-full px-2.5 py-1 text-xs font-extrabold transition active:scale-95'
 
 /**
@@ -58,7 +59,7 @@ export default function SavedScreen({ cafes, onAdd, onRemove }) {
       {/* --- Add one --- */}
       <form
         onSubmit={handleAddOne}
-        className="flex flex-col gap-3 rounded-[2rem] bg-white p-5 shadow-sm ring-1 ring-candy-pink-soft"
+        className="panel flex flex-col gap-3 rounded-[2rem] bg-white p-5"
       >
         <h2 className="text-lg font-black text-plum">Add a cafe 🍰</h2>
         <label className="flex flex-col gap-1.5">
@@ -103,7 +104,7 @@ export default function SavedScreen({ cafes, onAdd, onRemove }) {
             type="button"
             onClick={handleAddBulk}
             disabled={!bulkText.trim()}
-            className="mt-2 w-full rounded-full bg-plum py-3 font-black text-white transition active:scale-95 disabled:opacity-40"
+            className="mt-2 sticker-button w-full rounded-full bg-candy-mint py-3 font-black text-plum disabled:opacity-40"
           >
             Add all
           </button>
@@ -113,7 +114,7 @@ export default function SavedScreen({ cafes, onAdd, onRemove }) {
       </form>
 
       {/* --- The list --- */}
-      <div className="flex flex-col gap-3 rounded-[2rem] bg-white p-5 shadow-sm ring-1 ring-candy-pink-soft">
+      <div className="panel flex flex-col gap-3 rounded-[2rem] bg-white p-5">
         <input
           type="search"
           placeholder={`Search ${cafes.length} saved cafes…`}
@@ -123,9 +124,10 @@ export default function SavedScreen({ cafes, onAdd, onRemove }) {
         />
 
         {visibleCafes.length === 0 ? (
-          <p className="py-4 text-center text-sm font-semibold text-plum/70">
-            {cafes.length === 0 ? 'No cafes yet. Add your first one above! 🥺' : 'No match.'}
-          </p>
+          <div className="flex flex-col items-center gap-3 py-3 text-center text-sm font-bold text-plum/80">
+            <LcdBowl mood="sad" className="w-28" />
+            {cafes.length === 0 ? 'No cafes yet. Add your first one above!' : 'No match.'}
+          </div>
         ) : (
           <ul className="divide-y divide-candy-pink-soft">
             {visibleCafes.map((cafe) => (

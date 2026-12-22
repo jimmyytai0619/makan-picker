@@ -6,7 +6,7 @@ export function AccountBar({ account }) {
       <button
         onClick={account.signIn}
         title="Keeps your lists on any phone or computer"
-        className="min-h-9 rounded-full border-2 border-plum/15 bg-white px-3.5 text-sm font-extrabold text-candy-pink-deep transition hover:border-plum/40 active:scale-95"
+        className="soft-button min-h-9 rounded-full bg-white px-3.5 text-sm font-extrabold text-plum"
       >
         Sign in with Google
       </button>
@@ -17,7 +17,7 @@ export function AccountBar({ account }) {
       <span className="truncate">{account.loading ? 'Loading your lists…' : (account.name ?? 'Signed in')}</span>
       <button
         onClick={account.signOut}
-        className="min-h-9 shrink-0 rounded-full bg-white px-3 font-extrabold text-candy-pink-deep shadow-sm ring-1 ring-candy-pink-soft"
+        className="soft-button min-h-9 shrink-0 rounded-full bg-white px-3 font-extrabold text-candy-pink-deep"
       >
         Sign out
       </button>
@@ -29,7 +29,7 @@ export function AccountBar({ account }) {
 export function SignInPrompt({ reason, account, onClose }) {
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="sign-in-title" className="fixed inset-0 z-50 flex items-end justify-center bg-plum/30 p-4 sm:items-center">
-      <div className="w-full max-w-sm rounded-3xl bg-white p-5 text-center shadow-xl">
+      <div className="w-full max-w-sm panel rounded-3xl bg-white p-5 text-center">
         <p id="sign-in-title" className="text-lg font-black text-plum">Sign in to save</p>
         <p className="mt-1 text-sm font-semibold text-plum/70">
           {reason} Your lists are kept in your account, so they follow you to any phone or computer.
@@ -68,7 +68,7 @@ function GoogleButton({ onClick, small = false }) {
   return (
     <button
       onClick={onClick}
-      className={`rounded-full bg-candy-pink font-extrabold text-white shadow-sm ${small ? 'px-3 py-1.5 text-sm' : 'px-4 py-3'}`}
+      className={`sticker-button rounded-full bg-candy-pink font-extrabold text-white ${small ? 'px-3 py-1.5 text-sm' : 'px-4 py-3'}`}
     >
       Sign in with Google
     </button>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-const PIECES = ['💖', '✨', '🍬', '🌸', '⭐', '🍭']
+const PIECES = ['💖', '🍜', '🍬', '🍢', '⭐', '🧋']
 
 /**
  * A burst of cute confetti falling over its parent. Pure CSS animation (see
@@ -21,7 +21,7 @@ export default function Confetti({ count = 28 }) {
   )
 
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+    <div className="pointer-events-none absolute inset-0 z-20 overflow-hidden" aria-hidden="true">
       {pieces.map((piece) => (
         <span
           key={piece.id}

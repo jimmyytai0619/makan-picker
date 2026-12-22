@@ -1,74 +1,31 @@
 import { useEffect, useRef, useState } from 'react'
+import PixelBowl from './PixelBowl'
 
-// Short enough to fit the little LCD screen.
-const IDEAS = ['Laksa?', 'Nasi lemak!', 'Roti canai?', 'Cendol time', 'Satay?', 'Dim sum?', 'Teh tarik!', 'Bak kut teh?', 'Char kway teow', 'Nasi kandar?']
-
-// The mascot as pixel art: '#' dark ink, 'o' light ink, '.' empty. 20 x 16.
-const BOWL = {
-  normal: [
-    '.......#..#..#......',
-    '......#..#..#.......',
-    '.......#..#..#......',
-    '....................',
-    '..################..',
-    '.#oooooooooooooooo#.',
-    '#oo#ooo#oooo#ooo#oo#',
-    '####################',
-    '#..................#',
-    '#....##......##....#',
-    '#....##......##....#',
-    '.#.oo...#..#...oo.#.',
-    '.#.......##.......#.',
-    '..##............##..',
-    '....############....',
-    '......########......',
-  ],
-  blink: [
-    '.......#..#..#......',
-    '......#..#..#.......',
-    '.......#..#..#......',
-    '....................',
-    '..################..',
-    '.#oooooooooooooooo#.',
-    '#oo#ooo#oooo#ooo#oo#',
-    '####################',
-    '#..................#',
-    '#..................#',
-    '#...####....####...#',
-    '.#.oo...#..#...oo.#.',
-    '.#.......##.......#.',
-    '..##............##..',
-    '....############....',
-    '......########......',
-  ],
-  happy: [
-    '.......#..#..#......',
-    '......#..#..#.......',
-    '.......#..#..#......',
-    '....................',
-    '..################..',
-    '.#oooooooooooooooo#.',
-    '#oo#ooo#oooo#ooo#oo#',
-    '####################',
-    '#..................#',
-    '#....##......##....#',
-    '#....##......##....#',
-    '.#.oo..######..oo.#.',
-    '.#.....######.....#.',
-    '..##.....##.....##..',
-    '....############....',
-    '......########......',
-  ],
-}
+// What the toy says (short enough for its little screen), and the craving to look for.
+const IDEAS = [
+  { say: 'Laksa?', craving: 'laksa' },
+  { say: 'Nasi lemak!', craving: 'nasi lemak' },
+  { say: 'Roti canai?', craving: 'roti' },
+  { say: 'Cendol time', craving: 'cendol' },
+  { say: 'Satay?', craving: 'satay' },
+  { say: 'Dim sum?', craving: 'dim sum' },
+  { say: 'Mamak!', craving: 'mamak' },
+  { say: 'Bak kut teh?', craving: 'bak kut teh' },
+  { say: 'Burger?', craving: 'burger' },
+  { say: 'Nasi kandar?', craving: 'nasi kandar' },
+]
 
 const THINK_MS = 900
 
 /**
  * The home screen's toy: a little handheld with an LCD screen and a pixel
  * noodle-bowl friend. Tap it and it thinks, then suggests something to eat.
+ *
+ * @param {{ onIdea?: (craving: string | null) => void }} props  null while it thinks
  */
-export default function HeroBowl() {
+export default function HeroBowl({ onIdea }) {
   const [state, setState] = useState({ phase: 'idle', idea: null, taps: 0 })
+  const { phase, idea, taps } = state
   const [blink, setBlink] = useState(false)
   const timer = useRef(null)
 
@@ -87,17 +44,17 @@ export default function HeroBowl() {
   function handleTap() {
     clearTimeout(timer.current)
     setState((s) => ({ ...s, phase: 'thinking', taps: s.taps + 1 }))
+    onIdea?.(null)
+    const others = IDEAS.filter((i) => i !== idea)
+    const next = others[Math.floor(Math.random() * others.length)]
     timer.current = setTimeout(() => {
-      setState((s) => {
-        const others = IDEAS.filter((i) => i !== s.idea)
-        return { ...s, phase: 'done', idea: others[Math.floor(Math.random() * others.length)] }
-      })
+      setState((s) => ({ ...s, phase: 'done', idea: next }))
+      onIdea?.(next.craving)
     }, THINK_MS)
   }
 
-  const { phase, idea, taps } = state
   const frame = phase === 'done' ? 'happy' : blink ? 'blink' : 'normal'
-  const message = phase === 'thinking' ? 'Hmm...' : phase === 'done' ? idea : 'Hungry? Tap!'
+  const message = phase === 'thinking' ? 'Hmm...' : phase === 'done' ? idea.say : 'Hungry? Tap!'
 
   return (
     <button
@@ -115,7 +72,7 @@ export default function HeroBowl() {
       <span className="lcd block rounded-2xl px-3 pt-3 pb-2.5">
         <span className="mx-auto block w-28">
           <span key={taps} className={`block ${taps > 0 ? 'animate-pixel-hop motion-reduce:animate-none' : ''}`}>
-            <PixelArt rows={BOWL[frame]} />
+            <PixelBowl mood={frame} />
           </span>
         </span>
         <span role="status" className="mt-2 block min-h-5 text-center font-pixel text-sm leading-tight text-[var(--lcd-ink)]">
@@ -135,21 +92,5 @@ export default function HeroBowl() {
         </span>
       </span>
     </button>
-  )
-}
-
-/** Draws pixel rows as crisp squares in the LCD's ink colours. */
-function PixelArt({ rows }) {
-  const width = rows[0].length
-  return (
-    <svg viewBox={`0 0 ${width} ${rows.length}`} className="block h-auto w-full" shapeRendering="crispEdges" aria-hidden="true">
-      {rows.flatMap((row, y) =>
-        [...row].map((cell, x) =>
-          cell === '.' ? null : (
-            <rect key={`${x}-${y}`} x={x} y={y} width="1" height="1" fill={cell === '#' ? 'var(--lcd-ink)' : 'var(--lcd-ink-light)'} />
-          ),
-        ),
-      )}
-    </svg>
   )
 }

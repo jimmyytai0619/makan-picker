@@ -88,6 +88,35 @@ export function pickForWheel(places, max = WHEEL_MAX, random = Math.random) {
   return copy.slice(0, max)
 }
 
+/**
+ * "Not this one": the wheel without that place. `skipped` remembers it and
+ * where it was, so a shuffle can't bring it back but undoSkip can.
+ *
+ * @template {{ id: string }} T
+ * @template {{ places: T[], skipped: Array<{ place: T, index: number }> }} W
+ * @param {W} wheel
+ * @param {string} placeId
+ * @returns {W}
+ */
+export function skipOnWheel(wheel, placeId) {
+  const index = wheel.places.findIndex((place) => place.id === placeId)
+  if (index === -1) return wheel
+  return {
+    ...wheel,
+    places: wheel.places.filter((place) => place.id !== placeId),
+    skipped: [...wheel.skipped, { place: wheel.places[index], index }],
+  }
+}
+
+/** Puts the last skipped place back where it was. */
+export function undoSkip(wheel) {
+  const last = wheel.skipped[wheel.skipped.length - 1]
+  if (!last) return wheel
+  const places = [...wheel.places]
+  places.splice(last.index, 0, last.place)
+  return { ...wheel, places, skipped: wheel.skipped.slice(0, -1) }
+}
+
 // Words many stall and shop names start with. On a thin wheel slice they use
 // up the space, so "Restoran Mak Cik Siti" and "Restoran Mak Cik Senah" both
 // became "Restoran M…". The full name is still shown when the wheel stops.

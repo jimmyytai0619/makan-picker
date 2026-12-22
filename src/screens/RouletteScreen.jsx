@@ -22,6 +22,9 @@ const LABEL_COLOR = '#4b3350' // plum
 // Fast start, long slow finish, like a real wheel losing speed.
 const WHEEL_EASING = 'cubic-bezier(0.12, 0.75, 0.15, 1)'
 
+const SMALL_BUTTON =
+  'soft-button flex-1 whitespace-nowrap rounded-full bg-white px-1 py-3 text-sm font-extrabold text-plum min-[380px]:text-base'
+
 /** A point on a circle. Angle 0 = top (12 o'clock), growing clockwise. */
 function pointAt(radius, angleDeg) {
   const a = (angleDeg * Math.PI) / 180
@@ -50,16 +53,19 @@ function prefersReducedMotion() {
  *   candidates: import('../models').Restaurant[],
  *   totalCount?: number,               // how many places the wheel's set was drawn from
  *   onShuffle?: () => void,            // draw a new set of places (only when there are more)
+ *   onSkip: (r: import('../models').Restaurant) => void,  // "Not this one": take it off the wheel
+ *   onUndoSkip: () => void,            // put the last one back
  *   onPicked: (r: import('../models').Restaurant) => void,
  *   onBack: () => void,
  *   emptyReason?: string,              // why there is nothing to spin (see EmptyResults)
  *   craving?: string,
  * }} props
  */
-export default function RouletteScreen({ candidates, totalCount, onShuffle, onPicked, onLanded, onBack, emptyReason, craving }) {
+export default function RouletteScreen({ candidates, totalCount, onShuffle, onSkip, onUndoSkip, onPicked, onLanded, onBack, emptyReason, craving }) {
   const [rotation, setRotation] = useState(0) // wheel angle in degrees (keeps growing)
   const [isSpinning, setIsSpinning] = useState(false)
   const [winnerIndex, setWinnerIndex] = useState(null)
+  const [justSkipped, setJustSkipped] = useState(null) // the place taken off, until the next spin or shuffle
   const [spinCount, setSpinCount] = useState(0) // new confetti for every win
 
   // useRef keeps the timer ID without causing re-renders.
@@ -86,6 +92,7 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
     const jitter = (Math.random() - 0.5) * 0.7 // stop somewhere inside the pocket, not always the middle
 
     setWinnerIndex(null)
+    setJustSkipped(null)
     setIsSpinning(true)
     setRotation((r) => targetRotation(r, pick, count, jitter))
 
@@ -102,7 +109,19 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
 
   function handleShuffle() {
     setWinnerIndex(null)
+    setJustSkipped(null)
     onShuffle()
+  }
+
+  function handleSkip() {
+    setWinnerIndex(null)
+    setJustSkipped(winner)
+    onSkip(winner)
+  }
+
+  function handleUndoSkip() {
+    setJustSkipped(null)
+    onUndoSkip()
   }
 
   if (count === 0) {
@@ -124,52 +143,52 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
         <button
           onClick={onBack}
           disabled={isSpinning}
-          className="rounded-full bg-white px-4 py-2 text-sm font-extrabold text-plum shadow-sm ring-1 ring-candy-pink-soft disabled:opacity-40"
+          className="soft-button rounded-full bg-white px-4 py-2 text-sm font-extrabold text-plum disabled:opacity-40"
         >
           ← Back
         </button>
         <span className="text-sm font-bold text-plum/70">{subtitle}</span>
       </div>
 
-      <div className="rounded-[2rem] bg-white p-5 shadow-[0_6px_0_var(--color-plum)] ring-3 ring-plum">
-        <div className="relative mx-auto aspect-square w-full max-w-sm">
+      <div className="rounded-[2rem] bg-candy-butter p-3 shadow-[0_6px_0_var(--color-plum)] ring-3 ring-plum">
+        <div className="relative mx-auto aspect-square w-full max-w-[clamp(16rem,46dvh,24rem)]">
           {/* ---- The wheel (this whole SVG spins) ---- */}
           <svg
             viewBox="-100 -100 200 200"
-            className="absolute inset-0 h-full w-full drop-shadow-xl"
+            className="absolute inset-0 h-full w-full"
             style={{ transform: `rotate(${rotation}deg)`, transition: `transform ${duration}ms ${WHEEL_EASING}` }}
             role="img"
             aria-label={`Roulette wheel with ${count} places`}
           >
             {/* Pink rim with little lights */}
-            <circle r={RIM_RADIUS + 2} fill="#ff8fb1" />
-            <circle r={RIM_RADIUS - 1} fill="#ffe0ea" />
+            <circle r={RIM_RADIUS + 1.5} fill="#e8487f" stroke={LABEL_COLOR} strokeWidth="1.8" />
+            
             {Array.from({ length: LIGHT_COUNT }, (_, i) => {
               const [x, y] = pointAt((RIM_RADIUS + POCKET_RADIUS) / 2, (i * 360) / LIGHT_COUNT)
-              return <circle key={i} cx={x} cy={y} r="2.3" fill={i % 2 === 0 ? '#e8487f' : '#ffd66b'} />
+              return <circle key={i} cx={x} cy={y} r="2.3" fill={i % 2 === 0 ? 'white' : '#ffd66b'} />
             })}
 
             {/* Pockets */}
             {count === 1 ? (
-              <circle r={POCKET_RADIUS} fill={POCKET_FILL.pink} stroke="white" strokeWidth="1.5" />
+              <circle r={POCKET_RADIUS} fill={POCKET_FILL.pink} stroke={LABEL_COLOR} strokeWidth="1.2" />
             ) : (
               candidates.map((place, i) => (
                 <path
                   key={place.id}
                   d={pocketPath(i, count)}
                   fill={POCKET_FILL[pocketColor(i, count)]}
-                  stroke="white"
-                  strokeWidth="1.5"
+                  stroke={LABEL_COLOR}
+                  strokeWidth="1.2"
                 />
               ))
             )}
 
-            {/* Glow on the winning pocket */}
+            {/* The winning pocket is lighter, with a thick pink edge */}
             {hasLanded &&
               (count === 1 ? (
                 <circle r={POCKET_RADIUS} fill="white" opacity="0.4" />
               ) : (
-                <path d={pocketPath(winnerIndex, count)} fill="white" opacity="0.45" stroke="#e8487f" strokeWidth="2.5" />
+                <path d={pocketPath(winnerIndex, count)} fill="white" fillOpacity="0.5" stroke="#e8487f" strokeWidth="3" strokeLinejoin="round" />
               ))}
 
             {/* Names: each one lies along its pocket, with its end at the rim.
@@ -200,7 +219,7 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
               )
             })}
 
-            <circle r={HUB_RADIUS + 3} fill="white" stroke="#ffb8cc" strokeWidth="3" />
+            <circle r={HUB_RADIUS + 3} fill="white" stroke={LABEL_COLOR} strokeWidth="1.8" />
           </svg>
 
           {/* ---- The smiley in the middle (does NOT spin, so it stays upright) ---- */}
@@ -213,26 +232,38 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
           {/* ---- The pin (fixed at the top) ---- */}
           <svg
             viewBox="0 0 24 30"
-            className={`absolute left-1/2 top-0 z-10 h-[11%] w-[9%] -translate-x-1/2 -translate-y-1/3 drop-shadow ${
+            className={`absolute left-1/2 top-0 z-10 h-[11%] w-[9%] -translate-x-1/2 -translate-y-1/3 ${
               hasLanded ? 'animate-pop' : ''
             }`}
             aria-hidden="true"
           >
-            <path d="M12 29 L4.5 15 A9 9 0 1 1 19.5 15 Z" fill="#e8487f" stroke="white" strokeWidth="2" />
-            <circle cx="12" cy="10" r="3.5" fill="white" />
+            <path d="M12 29 L4.5 15 A9 9 0 1 1 19.5 15 Z" fill="#ffd66b" stroke={LABEL_COLOR} strokeWidth="2.5" strokeLinejoin="round" />
+            <circle cx="12" cy="10" r="3" fill={LABEL_COLOR} />
           </svg>
         </div>
 
         {/* aria-live: screen readers announce the winner */}
-        <p aria-live="polite" className="mt-4 min-h-8 text-center text-xl font-black text-plum">
+        <div className="lcd mt-3 rounded-2xl px-3 py-2.5 text-center text-[var(--lcd-ink)]">
+        <p aria-live="polite" className="flex min-h-8 items-center justify-center text-xl leading-snug font-black [overflow-wrap:anywhere]">
           {isSpinning ? (
             'Round and round… 🎶'
           ) : winner ? (
             <span className="inline-block animate-pop">🎉 {winner.name}!</span>
+          ) : justSkipped ? (
+            <span className="text-base">{justSkipped.name} is off the wheel</span>
           ) : (
             'Ready? Give it a spin!'
           )}
         </p>
+        {justSkipped && (
+          <button
+            onClick={handleUndoSkip}
+            className="mx-auto mt-1 block min-h-11 px-4 text-sm font-extrabold underline underline-offset-4"
+          >
+            Put it back
+          </button>
+        )}
+        </div>
       </div>
 
       <div className="mt-auto flex flex-col gap-3">
@@ -254,14 +285,19 @@ export default function RouletteScreen({ candidates, totalCount, onShuffle, onPi
             </button>
           </div>
         )}
-        {onShuffle && !isSpinning && (
-          <button
-            onClick={handleShuffle}
-            className="rounded-full bg-white py-3 font-extrabold text-plum shadow-sm ring-1 ring-candy-pink-soft transition active:scale-95"
-          >
-            🔀 Shuffle places
-          </button>
-        )}
+        {/* Side by side, so the result still fits on a small phone. */}
+        <div className="flex gap-3 empty:hidden">
+          {hasLanded && count > 1 && (
+            <button onClick={handleSkip} className={SMALL_BUTTON}>
+              ✕ Not this one
+            </button>
+          )}
+          {onShuffle && !isSpinning && (
+            <button onClick={handleShuffle} className={SMALL_BUTTON}>
+              🔀 Shuffle places
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )
