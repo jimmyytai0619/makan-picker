@@ -94,3 +94,12 @@ export function formatFloor(level) {
   if (floors[0] === '0') return 'Ground floor'
   return floors[0].startsWith('-') ? 'Below ground' : `Level ${floors[0].toUpperCase()}`
 }
+
+// "Lot LG-038, Lower Ground Floor, Mid Valley Megamall": the address already says where.
+const FLOOR_IN_ADDRESS = /\b(floor|level|lot|unit|tingkat|aras|basement|(LG|UG|GF|[LG])-?\d+)\b|\b(LG|UG|GF)\b/i
+
+/** The card's mall tag: "Pavilion · Level 6 · Lot 6.24". Empty for a place that isn't in a mall. */
+export function describeMallSpot({ mallName, floor, unit, address }) {
+  const unknown = mallName && !floor && !unit && !FLOOR_IN_ADDRESS.test(address ?? '')
+  return [mallName, floor, unit && (/^(lot|unit|no)\b/i.test(unit) ? unit : `Lot ${unit}`), unknown && 'floor not listed'].filter(Boolean).join(' · ')
+}

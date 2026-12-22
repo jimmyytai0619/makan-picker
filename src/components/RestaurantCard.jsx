@@ -1,5 +1,6 @@
 import { useOpeningStatus } from '../hooks/useOpeningStatus'
 import { formatPriceLevel } from '../models'
+import { describeMallSpot } from '../utils/mall'
 import { usePlaceAddress } from '../hooks/usePlaceAddress'
 import { googleMapsPlaceUrl, googleMapsReviewsUrl, safeWebsiteUrl } from '../utils/address'
 import PixelFood from './PixelFood'
@@ -33,15 +34,12 @@ export default function RestaurantCard({ restaurant, minHeight }) {
     sourceUrl,
     savedFrom,
     website,
-    mallName,
     mallHours,
-    floor,
-    unit,
   } = restaurant
   // Most shops in a mall have no hours on the map, so go by the mall's.
   const usesMallHours = !openingHours && Boolean(mallHours)
   const openStatus = useOpeningStatus(usesMallHours ? { openingHours: mallHours } : restaurant)
-  const inMall = [mallName, floor, unit && `Lot ${unit}`, mallName && !floor && !unit && 'floor not listed'].filter(Boolean).join(' · ')
+  const inMall = describeMallSpot(restaurant)
   const style = placeLook(restaurant)
 
   // Real address from OSM, or the nearest road looked up from the map point.
