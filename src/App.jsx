@@ -9,6 +9,8 @@ import SavedScreen from './screens/SavedScreen'
 import RemovedScreen from './screens/RemovedScreen'
 import LibraryScreen from './screens/LibraryScreen'
 import { useAccount } from './hooks/useAccount'
+import { useBackButton } from './hooks/useBackButton'
+import { SEARCHING } from './utils/screenPath'
 import { AccountBar, AccountError, SignInPrompt } from './components/AccountBar'
 import PetTable from './components/PetTable'
 import PixelBowl, { LcdBowl } from './components/PixelBowl'
@@ -21,7 +23,7 @@ import { filterByMall, mallRadiusKm } from './utils/mall'
 import { emptyReason, markSavedPlaces, matchesKeywords, savedCafeToRestaurant, shuffle, withoutRecent } from './utils/results'
 import { addLike } from './utils/likes'
 import { cleanSwipes, resumeIndex, undoLastSwipe } from './utils/swipeHistory'
-import { pickForWheel, skipOnWheel, undoSkip } from './utils/roulette'
+import { pickForWheel, skipOnWheel, takeOffWheel, undoSkip } from './utils/roulette'
 
 // The screens, as constants so a typo is an error instead of a blank page.
 const SCREENS = {
@@ -41,6 +43,9 @@ export default function App() {
   const [filters, setFilters] = useState(() => cleanFilters(readStored('filters', null)))
   const [results, setResults] = useState([])
   const [previousSearch, setPreviousSearch] = useState(loadPreviousSearch)
+  // The settings these results were searched with. `filters` can already be different:
+  // people change them on the first screen, then go back to these same cards.
+  const [resultFilters, setResultFilters] = useState(filters)
   const [resultsUpdatedAt, setResultsUpdatedAt] = useState(null)
   // Busy areas only: how far the places really reach when the map stopped
   // before the chosen distance (null = the whole distance is covered).
@@ -115,12 +120,12 @@ export default function App() {
   const removedIds = new Set(removed.map((entry) => entry.id))
   const stillThere = (place) => !removedIds.has(place.id) && !closedIds.has(place.id)
   const notRemoved = results.filter(stillThere)
-  const visibleResults = filters.avoidRecent ? withoutRecent(notRemoved, recentIds) : notRemoved
+  const visibleResults = resultFilters.avoidRecent ? withoutRecent(notRemoved, recentIds) : notRemoved
 
   // For the 🥺 page, when there is nothing to show.
-  const mall = filters.source === 'nearby' ? filters.location?.mall : undefined
-  const onlyMallName = mall && filters.mallMode === 'only' ? mall.name : undefined
-  const whyEmpty = { mallName: onlyMallName, emptyReason: emptyReason(foundCount, results.length, filters.cuisineKeyword, results.some((place) => closedIds.has(place.id))), craving: filters.cuisineKeyword.trim() }
+  const mallIn = (settings) => (settings.source === 'nearby' ? settings.location?.mall : undefined)
+  const onlyMallIn = (settings) => (settings.mallMode === 'only' ? mallIn(settings)?.name : undefined)
+  const whyEmpty = { mallName: onlyMallIn(resultFilters), emptyReason: emptyReason(foundCount, results.length, resultFilters.cuisineKeyword, results.some((place) => closedIds.has(place.id))), craving: resultFilters.cuisineKeyword.trim() }
 
   // --- Event handlers ---
 
@@ -160,9 +165,6 @@ export default function App() {
     const excludedIds = newFilters.avoidRecent ? recent.map(p => p.id) : []
     setExcludedRecentIds(excludedIds)
     setSearchError(null)
-    setLikedRestaurants([])
-    setSwipeIndex(0) // new search = start from the first card
-    setSwipeHistory([])
 
     const searchId = ++searchIdRef.current
     setIsSearching(true)
@@ -173,6 +175,11 @@ export default function App() {
       const { places: found, reachKm } = await findPlaces(newFilters)
       if (searchId !== searchIdRef.current) return // cancelled while waiting
       const eligible = found.filter(p => !newFilters.hideClosed || p.openStatus !== 'closed')
+      // Only now: a search that is cancelled or fails must not throw away your picks.
+      setLikedRestaurants([])
+      setSwipeIndex(0) // new search = start from the first card
+      setSwipeHistory([])
+      setResultFilters(newFilters)
       setResults(eligible)
       setFoundCount(found.length)
       setResultsReachKm(reachKm)
@@ -223,6 +230,7 @@ export default function App() {
     }
     if (requestId !== searchIdRef.current) return
     const eligible = places.filter(p => !previousSearch.filters.hideClosed || p.openStatus !== 'closed')
+    setResultFilters(previousSearch.filters)
     setResults(eligible)
     setFoundCount(places.length)
     setResultsReachKm(previousSearch.reachKm ?? null)
@@ -275,7 +283,7 @@ export default function App() {
     if (!hidden) return false
     handleRemovePick(restaurant) // a closed place can't be one of your picks either
     // ...or on the wheel
-    setWheel((prev) => ({ ...prev, places: prev.places.filter((r) => r.id !== restaurant.id) }))
+    setWheel((prev) => takeOffWheel(prev, restaurant.id))
   }
 
   /** One card fewer before the current one: without this, going back to swiping would jump over a card. */
@@ -290,7 +298,7 @@ export default function App() {
     keepSwipePlace(id)
     setClosedIds((prev) => new Set(prev).add(id))
     handleRemovePick(chosenRestaurant)
-    setWheel((prev) => ({ ...prev, places: prev.places.filter((r) => r.id !== id) }))
+    setWheel((prev) => takeOffWheel(prev, id))
     setChosenRestaurant(null)
     setScreen(resultBackTo)
   }
@@ -331,6 +339,12 @@ export default function App() {
     setScreen(SCREENS.FILTER)
   }
 
+  // The phone's Back button: one screen back.
+  useBackButton(isSearching ? SEARCHING : screen, (target) => {
+    if (isSearching) handleCancelSearch()
+    setScreen(target)
+  })
+
   // --- "Router": pick which screen to show based on state ---
   function renderScreen() {
     switch (screen) {
@@ -342,7 +356,7 @@ export default function App() {
             <LoadingScreen
               placeLabel={shortPlaceLabel(filters.location?.label)}
               radiusKm={filters.maxDistanceKm}
-              mallName={onlyMallName}
+              mallName={onlyMallIn(filters)}
               onCancel={handleCancelSearch}
               onUsePrevious={previousSearch ? handleUsePrevious : undefined}
               previousLabel={shortPlaceLabel(previousSearch?.filters.location?.label)}
@@ -380,19 +394,19 @@ export default function App() {
           <SwipeScreen
             restaurants={visibleResults}
             {...whyEmpty}
-            locationLabel={shortPlaceLabel(filters.location?.label)}
-            radiusKm={filters.maxDistanceKm}
+            locationLabel={shortPlaceLabel(resultFilters.location?.label)}
+            radiusKm={resultFilters.maxDistanceKm}
             reachKm={resultsReachKm}
-            mallName={mall?.name}
-            mallMode={filters.mallMode}
-            isNearby={filters.source === 'nearby'}
+            mallName={mallIn(resultFilters)?.name}
+            mallMode={resultFilters.mallMode}
+            isNearby={resultFilters.source === 'nearby'}
             currentIndex={swipeIndex}
             likedCount={likedRestaurants.length}
             isFavourite={favourites.some(p => p.id === visibleResults[swipeIndex]?.id)}
             onFavourite={() => toggleFavourite(visibleResults[swipeIndex])}
             favouritesCount={favourites.length}
             onShowLibrary={() => setScreen(SCREENS.LIBRARY)}
-            canUndo={swipeHistory.length > 0}
+            canUndo={undoLastSwipe(swipeHistory, visibleResults) !== null}
             onSwipe={handleSwipe}
             onUndo={handleUndoSwipe}
             onRemove={handleRemovePlace}
@@ -420,6 +434,7 @@ export default function App() {
           <RouletteScreen
             candidates={wheel.places}
             {...whyEmpty}
+            {...(wheel.source === 'picks' ? { emptyReason: 'picks' } : {})}
             totalCount={wheelPool.length}
             onShuffle={wheelPool.length > wheel.places.length ? handleShuffleWheel : undefined}
             onSkip={(restaurant) => setWheel((prev) => skipOnWheel(prev, restaurant.id))}
@@ -483,7 +498,7 @@ export default function App() {
               <div className="flex min-h-9 items-center justify-end">
                 <AccountBar account={account} />
               </div>
-              <PetTable onIdea={setIdea} />
+              <PetTable idea={idea} onIdea={setIdea} />
               <h1 className="mt-4 text-center text-[clamp(2.75rem,15vw,3.75rem)] leading-[0.95] font-black tracking-tighter text-plum">
                 Makan Apa?
               </h1>
@@ -536,7 +551,7 @@ export default function App() {
         )}
 
         {usingPrevious && [SCREENS.SWIPE, SCREENS.ROULETTE, SCREENS.PICKS, SCREENS.RESULT].includes(screen) && <p role="status" className="rounded-2xl border-2 border-plum/25 bg-candy-butter p-3 text-xs font-semibold text-plum/80">Previous results · saved {new Date(resultsUpdatedAt).toLocaleString()} · map data may be older; places may have changed.</p>}
-        {screen === SCREENS.FILTER && likedRestaurants.length > 0 && <button onClick={() => setScreen(SCREENS.PICKS)} className="soft-button rounded-full bg-white px-4 py-3 font-extrabold text-candy-pink-deep">💖 Reopen my {likedRestaurants.length} picks</button>}
+        {screen === SCREENS.FILTER && likedRestaurants.length > 0 && <button onClick={() => setScreen(SCREENS.PICKS)} className="soft-button rounded-full bg-white px-4 py-3 font-extrabold text-candy-pink-deep">💖 Reopen my {likedRestaurants.length} {likedRestaurants.length === 1 ? 'pick' : 'picks'}</button>}
         {renderScreen()}
 
         {/* Required by OpenStreetMap's licence (ODbL) */}

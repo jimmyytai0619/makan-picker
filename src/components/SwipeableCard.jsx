@@ -28,12 +28,18 @@ export default function SwipeableCard({ children, onSwipe, exit = null, onProgre
 
   const direction = leaving ?? exit
 
+  // Leaving the screen while the card is still flying away (tap ♥, then "my picks"
+  // at once) must not lose that swipe: it counts right then.
+  const flying = useRef(null)
+  useEffect(() => { flying.current = direction ? () => onSwipe(direction) : null })
+  useEffect(() => () => flying.current?.(), [])
+
   // Once the card starts flying away, tell the parent when the animation is done.
   // (Only `direction` matters here; this card is replaced right after.)
   useEffect(() => {
     if (!direction) return undefined
     onProgress?.(1, false)
-    const timer = setTimeout(() => onSwipe(direction), EXIT_MS)
+    const timer = setTimeout(() => { flying.current = null; onSwipe(direction) }, EXIT_MS)
     return () => clearTimeout(timer)
   }, [direction]) // eslint-disable-line react-hooks/exhaustive-deps
 

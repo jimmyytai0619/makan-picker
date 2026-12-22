@@ -3,6 +3,7 @@ import PixelFood from '../components/PixelFood'
 import LocationPicker from '../components/LocationPicker'
 import { shortPlaceLabel } from '../utils/address'
 import { MALL_MODES } from '../utils/mall'
+import { useScrolledPast } from '../hooks/useScrolledPast'
 
 const PLAY_STYLES = [
   { id: 'swipe', emoji: '👆', label: 'Swipe', hint: 'Yum or nope, then see your picks', tint: 'bg-candy-butter' },
@@ -18,6 +19,9 @@ const QUICK_CRAVINGS = [
   ['bubble tea', 'boba'],
   ['western', 'steak'],
 ]
+
+// The Start button with its shadow and the gap under it.
+const START_BUTTON_SPACE_PX = 96
 
 const cravingList = (text) => text.split(',').map((part) => part.trim().toLowerCase()).filter(Boolean)
 
@@ -72,6 +76,11 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
   const canSearch = !isSearching && (isNearby ? location !== null : savedCount > 0)
   const searchHint = isNearby && !location ? 'Tap a location result above to enable this button.' : !isNearby && savedCount === 0 ? 'Add a cafe in My Cafes first, or switch to Nearby.' : null
 
+  // The floating Start button must not cover Swipe and Roulette when the app opens.
+  const choicesEndRef = useRef(null)
+  const isPastChoices = useScrolledPast(choicesEndRef, START_BUTTON_SPACE_PX)
+  const startFloats = canSearch && isPastChoices
+
   function handleSubmit(event) {
     event.preventDefault()
     if (!canSearch) return
@@ -123,6 +132,7 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
             )
           })}
         </div>
+        <div ref={choicesEndRef} className="h-px" aria-hidden="true" />
       </section>
 
       {/* 2. Where and what */}
@@ -276,8 +286,8 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
       )}
 
       {/* Once a search is possible it stays on screen while scrolling, so starting is
-          always one tap away. Before that it would only cover the choices. */}
-      <div className={`z-10 mt-auto flex flex-col items-center gap-2 pt-2 ${canSearch ? 'sticky bottom-3' : ''}`}>
+          one tap away. It waits until Swipe and Roulette are in full view, so it never covers them. */}
+      <div className={`z-10 mt-auto flex flex-col items-center gap-2 pt-2 ${startFloats ? 'sticky bottom-3 animate-fade-in' : ''}`}>
         {searchHint && (
           <p role="status" className="rounded-full border-2 border-plum bg-white px-3 py-1.5 text-center text-xs font-bold text-plum">
             {searchHint}

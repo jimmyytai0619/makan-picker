@@ -47,7 +47,7 @@ test('start swipe, enforce 1 km, keep picks after reload, and ask to sign in bef
   // Picks are kept on the phone, so they survive a reload and open the same map pin.
   await page.getByRole('button', { name: '← Filters' }).click()
   await page.reload()
-  await page.getByRole('button', { name: '💖 Reopen my 1 picks' }).click()
+  await page.getByRole('button', { name: '💖 Reopen my 1 pick' }).click()
   await page.getByRole('button', { name: /^(?!Remove).*Faber Cafe/ }).click()
   await expect(page.getByRole('link', { name: '📍 Exact map pin' })).toHaveAttribute('href', 'https://www.google.com/maps/search/?api=1&query=3.1016%2C101.6852')
   await expect(page.getByRole('link', { name: '🗺️ Google Maps' })).toHaveAttribute('href', /destination=3.1016,101.6852/)
@@ -528,4 +528,168 @@ test('in a mall: only inside, with nearby, or outside, and a closed shop can be 
   await start.click()
   await expect(page.getByText('Nothing for "laksa" in Desa Mall')).toBeVisible()
   await expect(page.getByText(/Choose "Mall \+ nearby"/)).toBeVisible()
+})
+
+for (const size of [{ width: 320, height: 568 }, { width: 390, height: 664 }, { width: 390, height: 844 }, { width: 430, height: 932 }, { width: 844, height: 390 }]) {
+  test(`the Start button never covers Swipe and Roulette, and floats after them, at ${size.width}×${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await mockMap(page)
+    await page.goto('/')
+    await selectLocation(page)
+    await page.reload() // the area is saved, so Start is ready as soon as the app opens
+    const start = page.getByRole('button', { name: 'Start swiping 💘' })
+    await expect(start).toBeEnabled()
+    const covers = () => page.evaluate(() => {
+      const box = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent.includes(text)).getBoundingClientRect()
+      const top = box('Start swiping').top
+      const onScreen = top < innerHeight
+      return ['Yum or nope', 'Let the wheel'].some((text) => onScreen && box(text).bottom > top && box(text).top < innerHeight)
+    })
+    const last = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)
+    for (let y = 0; y <= last; y += 40) {
+      await page.evaluate((to) => window.scrollTo(0, to), y)
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+      await expect.poll(covers, { message: `scrolled to ${y}` }).toBe(false)
+    }
+    // Just after the choices, starting is one tap away without scrolling to the end.
+    await page.getByPlaceholder(/mamak, nasi/).scrollIntoViewIfNeeded()
+    await expect(start).toBeInViewport({ ratio: 1 })
+    await start.click()
+    await expect(page.getByText('1 / 2')).toBeVisible()
+  })
+}
+
+test('Start does not stay over the choices after a jump from the end of the page to the top', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 })
+  await mockMap(page)
+  await page.goto('/')
+  await selectLocation(page)
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  const start = page.getByRole('button', { name: 'Start swiping 💘' })
+  await expect(start).toBeInViewport({ ratio: 1 })
+  for (const y of [110, 0]) {
+    await page.evaluate((to) => window.scrollTo(0, to), y)
+    await expect(start).not.toBeInViewport()
+    await page.evaluate(() => window.scrollTo(0, 1200))
+    await expect(start).toBeInViewport({ ratio: 1 })
+  }
+})
+
+test('a cancelled or failed search keeps your picks, and old cards keep their own caption', async ({ page }) => {
+  await mockMap(page)
+  let answer = 'ok'
+  await page.route('**/api/places?**', async route => {
+    if (answer === 'busy') return route.fulfill({ status: 503, headers: { 'X-Backup-Tried': 'yes' }, json: { error: 'The map servers are busy.' } })
+    if (answer === 'wait') return // never answers
+    return route.fulfill({ json: { elements } })
+  })
+  await page.goto('/')
+  await selectLocation(page)
+  const start = page.getByRole('button', { name: 'Start swiping 💘' })
+  await start.click()
+  await page.getByRole('button', { name: 'Like', exact: true }).click()
+  await expect(page.getByText('2 / 2')).toBeVisible()
+
+  await page.getByRole('button', { name: '← Filters' }).click()
+  await page.getByRole('slider').fill('9')
+  answer = 'wait'
+  await start.click()
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('button', { name: '💖 Reopen my 1 pick' })).toBeVisible()
+  answer = 'busy'
+  await page.getByRole('slider').fill('8')
+  await start.click()
+  await expect(page.getByText('The map servers are busy.')).toBeVisible()
+
+  await page.getByRole('button', { name: '💖 Reopen my 1 pick' }).click()
+  await page.getByRole('button', { name: /Keep swiping \(1 left\)/ }).click()
+  await expect(page.getByText(/2 mapped places within 1 km of/)).toBeVisible() // not 8 km
+})
+
+test('closing the last places: skipped ones come back, picks say so, and Undo is not offered for a closed card', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockMap(page)
+  await page.goto('/')
+  await selectLocation(page)
+  const button = (name) => page.getByRole('button', { name })
+  await button(/Let the wheel/).click()
+  await button('Spin the wheel 🎡').click()
+  await button(/^Spin!/).click()
+  await button('✕ Not this one').click({ timeout: 10000 })
+  await button(/^Spin!/).click()
+  await button(/^Go with/).click({ timeout: 10000 })
+  await button('🌙 Closed? Pick another').click()
+  await expect(page.getByText(/1 place on the wheel/)).toBeVisible() // the skipped one, still open
+  await page.reload() // closed places are only remembered until the app is closed
+
+  await button(/Yum or nope/).click()
+  await button('Start swiping 💘').click()
+  await page.getByRole('button', { name: 'Like', exact: true }).click()
+  await button(/See my picks/).click()
+  await button(/^(?!Remove).*(Faber Cafe|Desa Kopi)/).click()
+  await button('🌙 Closed? Pick another').click()
+  await expect(page.getByText('Nothing yet. Go swipe some more!')).toBeVisible()
+  await button(/Keep swiping/).click()
+  await expect(page.getByRole('button', { name: /Undo/ })).toBeDisabled() // nothing left to bring back
+})
+
+test('the cat and dog still show the dish after visiting another tab', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Tap for a food idea' }).click()
+  await expect(page.getByRole('button', { name: /Look for/ })).toBeVisible()
+  const said = await page.getByRole('status').first().innerText()
+  await page.getByRole('button', { name: '⭐ Library' }).click()
+  await page.getByRole('button', { name: '🍜 Decide' }).click()
+  await expect(page.getByRole('status').first()).toHaveText(said)
+  await expect(page.getByRole('button', { name: /Look for/ })).toBeVisible()
+})
+
+test("the phone's Back button goes back one screen, and leaves only from the first one", async ({ page }) => {
+  await mockMap(page)
+  await page.goto('about:blank')
+  await page.goto('/')
+  await selectLocation(page)
+  const start = page.getByRole('button', { name: 'Start swiping 💘' })
+  await start.click()
+  await page.getByRole('button', { name: 'Like', exact: true }).click()
+  await page.getByRole('button', { name: /See my picks/ }).click()
+  await page.getByRole('button', { name: /^(?!Remove).*Faber Cafe/ }).click()
+  await expect(page.getByRole('link', { name: '🚗 Waze' })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByText('Your picks 💖')).toBeVisible()
+  await page.goBack()
+  await expect(page.getByText('2 / 2')).toBeVisible()
+  await page.goBack()
+  await expect(start).toBeVisible()
+  // Also after the page was loaded again in the middle.
+  await start.click()
+  await expect(page.getByText('1 / 2')).toBeVisible()
+  await page.reload()
+  await expect(start).toBeVisible()
+  // In and out with the buttons on screen leaves nothing behind for Back to use up.
+  for (let i = 0; i < 3; i++) {
+    await start.click()
+    await page.getByRole('button', { name: '← Filters' }).click()
+    await expect(start).toBeVisible()
+  }
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => history.state?.makanStep ?? 0)).toBe(0)
+  await page.goBack()
+  expect(page.url()).toBe('about:blank')
+})
+
+test('a like counts even when you open your picks before the card has flown away', async ({ page }) => {
+  await mockMap(page)
+  await page.goto('/')
+  await selectLocation(page)
+  await page.getByRole('button', { name: 'Start swiping 💘' }).click()
+  await expect(page.getByRole('heading', { name: 'Faber Cafe' })).toBeVisible()
+  await page.evaluate(() => {
+    const tap = (label) => [...document.querySelectorAll('button')].find((b) => b.ariaLabel?.startsWith(label)).click()
+    tap('Like')
+    setTimeout(() => tap('See my picks'), 60)
+  })
+  await expect(page.getByText('You liked 1 place. Tap one to go!')).toBeVisible()
+  await page.getByRole('button', { name: /Keep swiping \(1 left\)/ }).click()
+  await expect(page.getByText('2 / 2')).toBeVisible() // counted once, not twice
 })
