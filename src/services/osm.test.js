@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { SEARCH_GRID_DEGREES, locationCandidates, malaysianQuery, searchNearbyPlaces, toSearchGrid } from './osm'
+import { geocode, SEARCH_GRID_DEGREES, locationCandidates, malaysianQuery, searchNearbyPlaces, toSearchGrid } from './osm'
 import { SEARCH_MARGIN_METERS } from '../../api/places'
 import { distanceInKm } from '../utils/geo'
 
@@ -231,6 +231,57 @@ describe('Malaysian area search', () => {
     ])
   })
 
+  // Real answers from 22 Dec 2026.
+  it('puts the mall first for "Pavilion KL", not a condo with a similar name or its bus stop', () => {
+    const list = locationCandidates([
+      { lat: '3.1486', lon: '101.7125', type: 'bus_stop', display_name: 'Pavilion, Jalan Bukit Bintang, Bukit Bintang, Kuala Lumpur' },
+      { lat: '3.1491', lon: '101.7134', type: 'mall', display_name: 'Pavilion Kuala Lumpur, 168, Jalan Bukit Bintang, Kuala Lumpur' },
+      { lat: '3.0530', lon: '101.6710', type: 'mall', display_name: 'Pavilion Bukit Jalil, 2, Persiaran Jalil 8, Kuala Lumpur' },
+      { lat: '3.1640', lon: '101.7210', type: 'residential', display_name: 'Pavilion Embassy, Kampung Datuk Keramat, Kuala Lumpur' },
+    ], 'Pavilion KL')
+    expect(list[0].label).toMatch(/^Pavilion Kuala Lumpur/)
+    expect(list.at(-1).label).toMatch(/^Pavilion, /)
+  })
+
+  it('still puts the area first when the search is its short form (TTDI, KLCC)', () => {
+    expect(locationCandidates([
+      { lat: '3.1361', lon: '101.6307', type: 'station', display_name: 'Taman Tun Dr Ismail, Jalan Damansara, Kuala Lumpur' },
+      { lat: '3.1503', lon: '101.6260', type: 'suburb', display_name: 'Taman Tun Dr Ismail, Kuala Lumpur, 60000' },
+    ], 'TTDI')[0].locationType).toBe('suburb')
+    expect(locationCandidates([
+      { lat: '3.1590', lon: '101.7132', type: 'station', display_name: 'KLCC, 156, Jalan Ampang, Kuala Lumpur' },
+      { lat: '3.1560', lon: '101.7140', type: 'quarter', display_name: 'Kuala Lumpur City Centre (KLCC), Bukit Bintang, Kuala Lumpur' },
+    ], 'KLCC')[0].locationType).toBe('quarter')
+  })
+
+  it('puts Batu Pahat town before the whole Batu Pahat district', () => {
+    const list = locationCandidates([
+      { lat: '1.95', lon: '102.98', type: 'administrative', addresstype: 'district', category: 'boundary', boundingbox: ['1.6', '2.2', '102.7', '103.2'], display_name: 'Batu Pahat, Johor, Malaysia' },
+      { lat: '1.8486', lon: '102.9254', type: 'city', addresstype: 'city', category: 'place', display_name: 'Batu Pahat, Johor, 83000, Malaysia' },
+    ], 'Batu Pahat')
+    expect(list[0]).toMatchObject({ lat: 1.8486, locationType: 'city' })
+  })
+
+  it('does not put a same-name village 300 km away before the best match (Kampung Baru)', () => {
+    const list = locationCandidates([
+      { lat: '3.1613', lon: '101.7065', type: 'station', display_name: 'Kampung Baru, Jalan Sungai Baru, Kuala Lumpur' },
+      { lat: '3.1644', lon: '101.7054', type: 'suburb', display_name: 'Kampung Bharu, Kuala Lumpur, 50300' },
+      { lat: '5.65', lon: '100.5', type: 'suburb', display_name: 'Kampung Baru, Sungai Petani, Kedah' },
+    ], 'Kampung Baru')
+    expect(list.map((c) => c.label.split(', ').at(-1))).toEqual(['Kuala Lumpur', '50300', 'Kedah'])
+  })
+
+  it('puts a whole state last, and marks a big area so the app can ask to check the pin', () => {
+    const list = locationCandidates([
+      { lat: '2.3', lon: '102.3', type: 'administrative', addresstype: 'state', category: 'boundary', boundingbox: ['1.7', '2.5', '101.7', '102.6'], display_name: 'Malacca, Malaysia' },
+      { lat: '2.19', lon: '102.25', type: 'city', addresstype: 'city', category: 'place', boundingbox: ['2.0', '2.3', '102.0', '102.4'], display_name: 'Malacca City, Central Malacca, Malacca' },
+      { lat: '3.1', lon: '101.6', type: 'administrative', addresstype: 'city', category: 'boundary', boundingbox: ['3.04', '3.2', '101.55', '101.68'], display_name: 'Petaling Jaya, Petaling, Selangor' },
+    ], 'Melaka')
+    expect(list.at(-1).label).toBe('Malacca, Malaysia')
+    expect(list.find((c) => c.label.startsWith('Petaling Jaya')).isBig).toBe(true)
+    expect(list.find((c) => c.label.startsWith('Malacca City')).isBig).toBeUndefined()
+  })
+
   it('shows at most 5 choices', () => {
     const many = Array.from({ length: 10 }, (_, i) => ({ lat: String(3 + i), lon: '101', type: 'suburb', display_name: `Place ${i}, Malaysia` }))
     expect(locationCandidates(many)).toHaveLength(5)
@@ -246,6 +297,13 @@ describe('malaysianQuery', () => {
     expect(malaysianQuery('Kpg. Baru')).toBe('Kampung Baru')
     expect(malaysianQuery('Sg Buloh')).toBe('Sungai Buloh')
     expect(malaysianQuery('Lrg 3')).toBe('Lorong 3')
+  })
+
+  it('a state on its own means its main city, not the middle of the state', () => {
+    expect(malaysianQuery(' Melaka ')).toBe('Malacca City')
+    expect(malaysianQuery('Pulau  Pinang')).toBe('George Town, Penang')
+    expect(malaysianQuery('Melaka Raya')).toBe('Melaka Raya')
+    expect(malaysianQuery('Klang Selangor')).toBe('Klang Selangor')
   })
 
   it('fixes "Georgetown", which the map otherwise matches to a hospital', () => {
@@ -297,5 +355,23 @@ describe('nearby searches share one saved answer', () => {
     expect(new URL(fetch.mock.calls[0][0], 'http://x').searchParams.get('lat')).toBe('6.900')
     expect(north.map((p) => p.name)).toEqual(['Near', 'Edge']) // Edge is 0.98 km away: in
     expect(south.map((p) => p.name)).toEqual(['Near']) // Edge is 1.13 km away: out
+  })
+})
+
+describe('geocode', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+
+  it('tries again with an apostrophe when nothing is found (Taylors University)', async () => {
+    vi.useFakeTimers()
+    const asked = []
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      asked.push(new URL(url).searchParams.get('q'))
+      const found = asked.at(-1) === "Taylor's University" ? [{ lat: '3.0633', lon: '101.6170', type: 'university', display_name: "Taylor's University, Subang Jaya" }] : []
+      return new Response(JSON.stringify(found))
+    }))
+    const result = geocode('Taylors University')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect((await result)[0].label).toMatch(/^Taylor's University/)
+    expect(asked).toEqual(['Taylors University', "Taylor's University"])
   })
 })

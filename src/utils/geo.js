@@ -25,7 +25,7 @@ export function distanceInKm(a, b) {
  * Asks the phone/laptop for its GPS position.
  *
  * First it asks for the PRECISE position (real GPS, a few metres), with no
- * old saved reading allowed. Indoors that can time out, so then it asks once
+ * old saved reading allowed, and waits a few seconds for it to get sharper. Indoors that can time out, so then it asks once
  * more for a rough one (wifi / mobile network). `accuracyM` says how far off
  * the answer may be, so the app can warn when it is rough.
  *
@@ -44,7 +44,7 @@ export async function getCurrentPosition() {
     throw new Error('This browser does not support GPS.')
   }
   try {
-    return await askPosition({ enableHighAccuracy: true, maximumAge: 0, timeout: 15000 })
+    return await askSharpPosition({ enableHighAccuracy: true, maximumAge: 0, timeout: 15000 })
   } catch (error) {
     if (error.code === error.PERMISSION_DENIED) throw friendlyGpsError(error)
     try {
@@ -55,18 +55,49 @@ export async function getCurrentPosition() {
   }
 }
 
-function askPosition(options) {
+// Good enough to stop waiting: about the width of a few shop lots.
+const GOOD_GPS_M = 20
+// A phone's first answer is often rough (60-100 m) and gets sharper over the
+// next seconds, so after the first one wait this long for a better one.
+const SHARPEN_MS = 6000
+
+/** The best position the phone gives: the first good one, or the sharpest after a few seconds. */
+function askSharpPosition(options) {
   return new Promise((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(
-      (position) => resolve({
-        lat: position.coords.latitude,
-        lng: position.coords.longitude,
-        accuracyM: Number.isFinite(position.coords.accuracy) ? Math.round(position.coords.accuracy) : null,
-      }),
-      reject,
+    const gps = navigator.geolocation
+    let best = null
+    let sharpenTimer = null
+    let watchId = null
+    let isDone = false
+    const finish = (settle, value) => {
+      if (isDone) return
+      isDone = true
+      clearTimeout(sharpenTimer)
+      if (watchId !== null) gps.clearWatch(watchId)
+      settle(value)
+    }
+    watchId = gps.watchPosition(
+      (position) => {
+        const found = toLocation(position)
+        if (best === null || (found.accuracyM ?? Infinity) <= (best.accuracyM ?? Infinity)) best = found
+        if (best.accuracyM !== null && best.accuracyM <= GOOD_GPS_M) return finish(resolve, best)
+        sharpenTimer ??= setTimeout(() => finish(resolve, best), SHARPEN_MS)
+      },
+      (error) => (best ? finish(resolve, best) : finish(reject, error)),
       options,
     )
+    if (isDone) gps.clearWatch(watchId) // it answered before watchPosition returned
   })
+}
+
+function askPosition(options) {
+  return new Promise((resolve, reject) => {
+    navigator.geolocation.getCurrentPosition((position) => resolve(toLocation(position)), reject, options)
+  })
+}
+
+function toLocation({ coords }) {
+  return { lat: coords.latitude, lng: coords.longitude, accuracyM: Number.isFinite(coords.accuracy) ? Math.round(coords.accuracy) : null }
 }
 
 function friendlyGpsError(error) {

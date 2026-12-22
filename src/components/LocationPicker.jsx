@@ -1,8 +1,11 @@
-import { useState } from 'react'
-import { geocode } from '../services/osm'
+import { useRef, useState } from 'react'
+import PinMap from './PinMap'
+import { geocode, reverseGeocode } from '../services/osm'
 import { googleMapsPlaceUrl, shortPlaceLabel } from '../utils/address'
 import { getCurrentPosition, gpsWarnings } from '../utils/geo'
 import { formatDistance, formatTimeAgo } from '../utils/format'
+
+const PIN_LABEL = 'Pin on the map'
 
 /**
  * Lets the user choose WHERE to search: type an area, or use GPS.
@@ -18,11 +21,16 @@ export default function LocationPicker({ value, onChange }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [isLoading, setIsLoading] = useState(false)
+  const [isLocating, setIsLocating] = useState(false) // waiting for GPS
+  const [movedFrom, setMovedFrom] = useState(null) // while the pin is being moved: where it was before (for Cancel)
+  const latestRef = useRef(value) // so a late street name can't replace a newer choice
+  latestRef.current = value
   const [error, setError] = useState(null)
 
   // `async` lets us use `await`: "wait for this Promise, then continue".
   async function handleSearch() {
     if (!query.trim() || isLoading) return
+    setResults([]) // so nobody taps an answer to the search before this one
     setIsLoading(true) // disables the button = also respects the 1 request/second rule
     setError(null)
     try {
@@ -38,6 +46,7 @@ export default function LocationPicker({ value, onChange }) {
 
   async function handleUseGps() {
     setIsLoading(true)
+    setIsLocating(true)
     setError(null)
     try {
       const position = await getCurrentPosition()
@@ -47,7 +56,28 @@ export default function LocationPicker({ value, onChange }) {
       setError(err.message)
     } finally {
       setIsLoading(false)
+      setIsLocating(false)
     }
+  }
+
+  // Every move counts straight away, so pressing Start without "Use this spot"
+  // still searches from where the pin is, never from the old place.
+  function handleMove(center) {
+    onChange({ ...center, label: PIN_LABEL, locationType: 'pin' })
+  }
+
+  function handleCancelMove() {
+    onChange(movedFrom)
+    setMovedFrom(null)
+  }
+
+  /** Done moving: name the spot after the nearest road. */
+  async function handleDoneMoving() {
+    setMovedFrom(null)
+    if (value.label !== PIN_LABEL) return // it wasn't moved
+    const road = await reverseGeocode(value.lat, value.lng) // never throws; null if it fails
+    const now = latestRef.current
+    if (road && now?.lat === value.lat && now?.lng === value.lng) onChange({ ...value, label: road })
   }
 
   function handlePick(location) {
@@ -56,9 +86,22 @@ export default function LocationPicker({ value, onChange }) {
     setQuery('')
   }
 
-  // --- A location is already chosen: show it with "Check pin" and "Change" ---
+  // --- A location is already chosen: show it on a map, with "Move the pin" and "Change" ---
   // The short name goes on top and the buttons below it, so a long area name
   // gets the full width instead of wrapping one word per line.
+  if (value && movedFrom) {
+    return (
+      <div className="flex flex-col gap-3 rounded-2xl border-2 border-plum/25 bg-candy-pink-soft/60 p-3">
+        <span className="text-sm font-bold text-plum">Drag the map until the pin is where you'll be.</span>
+        <PinMap center={value} onMove={handleMove} />
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={handleCancelMove} className="soft-button min-h-11 rounded-full bg-white px-3 text-sm font-extrabold text-plum">Cancel</button>
+          <button type="button" onClick={handleDoneMoving} className="soft-button min-h-11 rounded-full bg-candy-mint px-3 text-sm font-extrabold text-plum">Use this spot</button>
+        </div>
+      </div>
+    )
+  }
+
   if (value) {
     const isGps = value.label === 'My current location'
     return (
@@ -74,13 +117,16 @@ export default function LocationPicker({ value, onChange }) {
         {isGps && gpsWarnings(value).map((warning) => (
           <span key={warning} role="alert" className="block rounded-xl bg-candy-butter px-3 py-2 text-xs font-bold text-plum">⚠️ {warning}</span>
         ))}
-        <span className="block text-xs font-semibold text-plum/70">Check the pin before starting, especially for similarly named places.</span>
-        <div className="flex items-center gap-3">
-          <a href={googleMapsPlaceUrl(value)} target="_blank" rel="noreferrer" aria-label={`Check the pin for ${value.label}`} className="soft-button rounded-full bg-white px-3.5 py-1.5 text-xs font-extrabold text-plum">Check pin ↗</a>
+        {value.isBig && <span className="block rounded-xl bg-candy-butter px-3 py-2 text-xs font-bold text-plum">This is a big area and the pin is only its middle. Move the pin to where you'll be.</span>}
+        <PinMap center={value} accuracyM={isGps ? value.accuracyM : null} />
+        <span className="block text-xs font-semibold text-plum/70">Distances are measured from this pin.</span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button type="button" onClick={() => setMovedFrom(value)} className="soft-button min-h-10 rounded-full bg-candy-mint px-3.5 text-xs font-extrabold text-plum">Move the pin</button>
+          <a href={googleMapsPlaceUrl(value)} target="_blank" rel="noreferrer" aria-label={`Check the pin for ${value.label}`} className="soft-button flex min-h-10 items-center rounded-full bg-white px-3.5 text-xs font-extrabold text-plum">Google Maps ↗</a>
           <button
             type="button"
             onClick={() => onChange(null)}
-            className="soft-button rounded-full bg-white px-3.5 py-1.5 text-xs font-extrabold text-plum"
+            className="soft-button min-h-10 rounded-full bg-white px-3.5 text-xs font-extrabold text-plum"
           >
             Change
           </button>
@@ -113,7 +159,7 @@ export default function LocationPicker({ value, onChange }) {
           disabled={isLoading || !query.trim()}
           className="rounded-2xl bg-plum px-4 font-extrabold text-white transition active:scale-95 disabled:opacity-40"
         >
-          {isLoading ? '…' : 'Search'}
+          {isLoading && !isLocating ? '…' : 'Search'}
         </button>
       </div>
 
@@ -123,12 +169,12 @@ export default function LocationPicker({ value, onChange }) {
         disabled={isLoading}
         className="soft-button self-start min-h-11 rounded-full bg-candy-mint px-4 py-2 text-sm font-extrabold text-plum disabled:opacity-40"
       >
-        📍 Use my current location
+        {isLocating ? 'Finding your exact spot…' : '📍 Use my current location'}
       </button>
 
       {error && <p className="text-sm font-semibold text-rose-500">{error}</p>}
 
-      {results.length > 0 && <p className="text-sm font-bold text-plum/70">Tap the correct location below. Check the area and map pin before searching.</p>}
+      {results.length > 0 && <p className="text-sm font-bold text-plum/70">Tap the correct place below. You'll see it on a map next. Not here? Add the city, like "Kampung Baru Ipoh".</p>}
       {results.length > 0 && (
         <ul className="divide-y divide-candy-pink-soft overflow-hidden rounded-2xl border-2 border-plum bg-white">
           {results.map((r) => (
