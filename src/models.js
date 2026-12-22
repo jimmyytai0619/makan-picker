@@ -63,6 +63,7 @@
  * @property {number} lat
  * @property {number} lng
  * @property {string} label   what we show the user, e.g. "Cheras, Kuala Lumpur"
+ * @property {boolean} [isBig]  a whole city or district: its middle may be far from you
  */
 
 /**

@@ -6,6 +6,8 @@ const elements = [
   { type: 'node', id: 3, lat: 3.15, lon: 101.61, tags: { name: 'Damansara Cafe', amenity: 'cafe' } },
 ]
 async function mockMap(page) {
+  await page.route('https://tile.openstreetmap.org/**', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#ddd" stroke="#999"/></svg>' }))
+  await page.route('**/nominatim.openstreetmap.org/reverse?**', route => route.fulfill({ json: { address: { road: 'Jalan Baru', suburb: 'Taman Desa' } } }))
   await page.route('**/nominatim.openstreetmap.org/search?**', route => route.fulfill({ json: [{ lat: '3.1015294', lon: '101.6851476', type: 'bus_stop', display_name: 'Faber Towers (Opp), Jalan Desa Bahagia, Taman Danau Desa, Taman Desa, Kuala Lumpur, Malaysia' }] }))
   await page.route('**/api/places?**', route => route.fulfill({ json: { elements } }))
 }
@@ -374,4 +376,81 @@ test('after a win, "Spin again" and "Not this one" clear the bar at the bottom o
   await openWheelOf(page, 13)
   await spinWheel(page)
   for (const name of ['Spin again 🎡', '✕ Not this one']) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+})
+
+test('moving the pin searches from exactly where it was put', async ({ page }) => {
+  await mockMap(page)
+  let asked
+  await page.route('**/api/places?**', route => { asked = new URL(route.request().url()); return route.fulfill({ json: { elements } }) })
+  await page.goto('/')
+  await selectLocation(page)
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('makan-picker:filters')).location)
+  const before = await saved()
+
+  // Cancel changes nothing.
+  await page.getByRole('button', { name: 'Move the pin' }).click()
+  const map = page.getByRole('application')
+  await map.press('ArrowRight')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect.poll(saved).toEqual(before)
+
+  // Dragging the map 200 px left puts the pin 200 px further east: about 477 m at zoom 16.
+  await page.getByRole('button', { name: 'Move the pin' }).click()
+  await map.scrollIntoViewIfNeeded()
+  const box = await map.boundingBox()
+  await page.mouse.move(box.x + 230, box.y + 150)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 30, box.y + 150, { steps: 6 })
+  await page.mouse.up()
+  await page.getByRole('button', { name: 'Use this spot' }).click()
+  await expect(page.getByText('📍 Jalan Baru, Taman Desa')).toBeVisible()
+  const after = await saved()
+  expect(after.lat).toBeCloseTo(before.lat, 5)
+  expect((after.lng - before.lng) * 111195 * Math.cos(before.lat * Math.PI / 180)).toBeGreaterThan(474)
+  expect((after.lng - before.lng) * 111195 * Math.cos(before.lat * Math.PI / 180)).toBeLessThan(480)
+
+  // Moved again, but Start is pressed without "Use this spot": the new pin still counts.
+  await page.getByRole('button', { name: 'Move the pin' }).click()
+  await map.press('ArrowRight')
+  await expect.poll(async () => (await saved()).lng).toBeGreaterThan(after.lng)
+  await page.getByRole('button', { name: 'Start swiping 💘' }).click()
+  await expect(page.getByRole('heading', { name: 'Desa Kopi' })).toBeVisible() // now the nearest
+  expect(Number(asked.searchParams.get('lng'))).toBeCloseTo(after.lng, 2)
+})
+
+test('a page whose files are gone after an update loads itself again, only once', async ({ page }) => {
+  let loads = 0
+  await page.route('**/src/main.jsx*', route => route.continue())
+  await page.route('http://127.0.0.1:5173/', async route => {
+    loads += 1
+    const response = await route.fetch()
+    const html = await response.text()
+    await route.fulfill({ response, body: html.replace('</head>', '<script type="module" src="/assets/gone-123.js"></script></head>') })
+  })
+  await page.route('**/assets/gone-123.js', route => route.fulfill({ status: 404, body: 'gone' }))
+  await page.goto('/')
+  await expect.poll(() => loads, { timeout: 6000 }).toBe(2)
+  await page.waitForTimeout(2500)
+  expect(loads).toBe(2)
+})
+
+test('a new area search clears the old answers first, so they cannot be tapped by mistake', async ({ page }) => {
+  await mockMap(page)
+  let release
+  await page.route('**/nominatim.openstreetmap.org/search?**', async route => {
+    const q = new URL(route.request().url()).searchParams.get('q')
+    if (q === 'Second') await new Promise(resolve => { release = resolve })
+    await route.fulfill({ json: [{ lat: '3.1', lon: '101.6', type: 'suburb', display_name: `${q}, Kuala Lumpur` }] })
+  })
+  await page.goto('/')
+  const box = page.getByPlaceholder('e.g. Cheras, SS15, Mid Valley')
+  await box.fill('First')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(page.getByRole('button', { name: /First, Kuala Lumpur/ })).toBeVisible()
+  await box.fill('Second')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(page.getByRole('button', { name: /First, Kuala Lumpur/ })).toHaveCount(0)
+  await expect.poll(() => Boolean(release)).toBe(true)
+  release()
+  await expect(page.getByRole('button', { name: /Second, Kuala Lumpur/ })).toBeVisible()
 })

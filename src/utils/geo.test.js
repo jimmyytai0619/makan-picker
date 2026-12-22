@@ -44,36 +44,63 @@ describe('gpsWarnings', () => {
 })
 
 describe('getCurrentPosition', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
   const ERR = { PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 }
+  const at = (latitude, accuracy) => ({ coords: { latitude, longitude: 101.7, accuracy } })
+  const fail = (code) => ({ ...ERR, code })
 
-  function fakeGps(answers) {
-    const calls = []
+  /** `precise` gets the watchPosition callbacks; `rough` answers getCurrentPosition. */
+  function fakeGps(precise, rough) {
+    const calls = { watch: [], rough: [], cleared: [] }
     vi.stubGlobal('window', { isSecureContext: true })
-    vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: (ok, fail, options) => {
-      calls.push(options)
-      const answer = answers[calls.length - 1]
-      if (answer.code) fail({ ...ERR, code: answer.code }); else ok({ coords: answer })
-    } } })
+    vi.stubGlobal('navigator', { geolocation: {
+      watchPosition: (ok, bad, options) => { calls.watch.push(options); precise(ok, bad); return 7 },
+      clearWatch: (id) => calls.cleared.push(id),
+      getCurrentPosition: (ok, bad, options) => { calls.rough.push(options); rough(ok, bad) },
+    } })
     return calls
   }
 
-  it('asks for the precise, fresh position first', async () => {
-    const calls = fakeGps([{ latitude: 3.1, longitude: 101.7, accuracy: 8.4 }])
+  it('takes a good precise position straight away and stops the GPS', async () => {
+    const calls = fakeGps((ok) => ok(at(3.1, 8.4)))
     await expect(getCurrentPosition()).resolves.toEqual({ lat: 3.1, lng: 101.7, accuracyM: 8 })
-    expect(calls[0]).toMatchObject({ enableHighAccuracy: true, maximumAge: 0 })
+    expect(calls.watch[0]).toMatchObject({ enableHighAccuracy: true, maximumAge: 0 })
+    expect(calls.cleared).toEqual([7])
+    expect(calls.rough).toHaveLength(0)
+  })
+
+  it('waits for the position to get sharper instead of using the first rough one', async () => {
+    vi.useFakeTimers()
+    const calls = fakeGps((ok) => { ok(at(3.1, 90)); setTimeout(() => ok(at(3.2, 45)), 1000); setTimeout(() => ok(at(3.3, 12)), 2000) })
+    const result = getCurrentPosition()
+    await vi.advanceTimersByTimeAsync(2000)
+    await expect(result).resolves.toEqual({ lat: 3.3, lng: 101.7, accuracyM: 12 })
+    expect(calls.cleared).toEqual([7])
+  })
+
+  it('after 6 seconds it uses the sharpest one so far, even if a later one was worse', async () => {
+    vi.useFakeTimers()
+    fakeGps((ok) => { ok(at(3.1, 90)); setTimeout(() => ok(at(3.2, 40)), 1000); setTimeout(() => ok(at(3.3, 200)), 2000) })
+    const result = getCurrentPosition()
+    await vi.advanceTimersByTimeAsync(6000)
+    await expect(result).resolves.toMatchObject({ lat: 3.2, accuracyM: 40 })
+  })
+
+  it('keeps the position it has when the GPS fails afterwards', async () => {
+    fakeGps((ok, bad) => { ok(at(3.1, 60)); bad(fail(ERR.TIMEOUT)) })
+    await expect(getCurrentPosition()).resolves.toMatchObject({ lat: 3.1, accuracyM: 60 })
   })
 
   it('falls back to a rough position once if precise GPS times out', async () => {
-    const calls = fakeGps([{ code: ERR.TIMEOUT }, { latitude: 3.2, longitude: 101.6, accuracy: 900 }])
-    await expect(getCurrentPosition()).resolves.toEqual({ lat: 3.2, lng: 101.6, accuracyM: 900 })
-    expect(calls).toHaveLength(2)
-    expect(calls[1]).toMatchObject({ enableHighAccuracy: false, maximumAge: 0 })
+    const calls = fakeGps((_ok, bad) => bad(fail(ERR.TIMEOUT)), (ok) => ok(at(3.2, 900)))
+    await expect(getCurrentPosition()).resolves.toEqual({ lat: 3.2, lng: 101.7, accuracyM: 900 })
+    expect(calls.rough).toHaveLength(1)
+    expect(calls.rough[0]).toMatchObject({ enableHighAccuracy: false, maximumAge: 0 })
   })
 
   it('does not ask again when permission was denied', async () => {
-    const calls = fakeGps([{ code: ERR.PERMISSION_DENIED }])
+    const calls = fakeGps((_ok, bad) => bad(fail(ERR.PERMISSION_DENIED)))
     await expect(getCurrentPosition()).rejects.toThrow(/permission was denied/)
-    expect(calls).toHaveLength(1)
+    expect(calls.rough).toHaveLength(0)
   })
 })

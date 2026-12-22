@@ -76,15 +76,24 @@ export async function geocode(text) {
     'accept-language': 'en',
   })
 
-  const response = await politely(() => fetchWithTimeout(`${NOMINATIM_URL}?${params}`))
-  if (!response.ok) {
-    throw new Error(`Location search failed (error ${response.status}). Try again in a moment.`)
+  /** @returns {Promise<Array<{place_id: number, lat: string, lon: string, display_name: string}>>} */
+  const ask = async () => {
+    const response = await politely(() => fetchWithTimeout(`${NOMINATIM_URL}?${params}`))
+    if (!response.ok) {
+      throw new Error(`Location search failed (error ${response.status}). Try again in a moment.`)
+    }
+    return response.json()
   }
 
-  /** @type {Array<{place_id: number, lat: string, lon: string, display_name: string}>} */
-  const results = await response.json()
+  let results = await ask()
+  // "Taylors University" finds nothing, "Taylor's University" does.
+  const withApostrophe = params.get('q').replace(/^(\p{L}{3,})s\b/u, "$1's")
+  if (Array.isArray(results) && results.length === 0 && withApostrophe !== params.get('q')) {
+    params.set('q', withApostrophe)
+    results = await ask()
+  }
 
-  return locationCandidates(results)
+  return locationCandidates(results, malaysianQuery(text))
 }
 
 // Short forms Malaysians type, and spellings the map doesn't know.
@@ -97,37 +106,97 @@ const MALAYSIAN_WORDS = [
   [/\bsg\b\.?/gi, 'Sungai'],
   [/\blrg\b\.?/gi, 'Lorong'],
   [/\bgeorgetown\b/gi, 'George Town'],
+  [/^bangi$/i, 'Bandar Baru Bangi'], // on its own the map only knows the old station, 7 km from the town
 ]
 
-/** "Jln Alor" -> "Jalan Alor", "Georgetown" -> "George Town". */
+// A state's middle point is far from anywhere people eat ("Melaka" was 16 km
+// from Melaka city, in the countryside), so a state on its own means its main city.
+const STATE_CITIES = {
+  penang: 'George Town, Penang', 'pulau pinang': 'George Town, Penang',
+  melaka: 'Malacca City', malacca: 'Malacca City',
+  johor: 'Johor Bahru', perak: 'Ipoh', selangor: 'Shah Alam', pahang: 'Kuantan',
+  'negeri sembilan': 'Seremban', kedah: 'Alor Setar', perlis: 'Kangar',
+  kelantan: 'Kota Bharu', terengganu: 'Kuala Terengganu', sabah: 'Kota Kinabalu', sarawak: 'Kuching',
+}
+
+/** "Jln Alor" -> "Jalan Alor", "Georgetown" -> "George Town", "Melaka" -> "Malacca City". */
 export function malaysianQuery(text) {
+  const city = STATE_CITIES[text.trim().toLowerCase().replace(/\s+/g, ' ')]
+  if (city) return city
   return MALAYSIAN_WORDS.reduce((query, [pattern, word]) => query.replace(pattern, word), text.trim()).replace(/\s+/g, ' ')
 }
 
 // What kind of result it is decides its order in the list. A suburb or town is
 // what people mean when they type an area; a train station or bus stop with the
 // same name can be 1-3 km away (the "Bangsar" station is in Brickfields).
-const AREA_TYPES = new Set(['suburb', 'neighbourhood', 'quarter', 'residential', 'administrative', 'city', 'town', 'village', 'hamlet', 'city_block', 'borough', 'municipality', 'district', 'county', 'state', 'island', 'locality'])
+const AREA_TYPES = new Set(['suburb', 'city_district', 'neighbourhood', 'quarter', 'residential', 'administrative', 'city', 'town', 'village', 'hamlet', 'city_block', 'borough', 'municipality', 'district', 'county', 'state', 'island', 'locality'])
 const STOP_TYPES = new Set(['station', 'stop', 'bus_stop', 'halt', 'platform', 'stop_position', 'stop_area', 'motorway_junction', 'board', 'bus_station'])
-// Only real areas move up. Everything else keeps the map's own order, which
-// already puts the best match first (a far-away statue named "ss15" in Sabah
-// must not jump ahead of the SS15 station in Subang Jaya).
-const kindRank = (type) => (AREA_TYPES.has(type) ? 0 : 1)
+// Big, well-known things: a bus stop or station named after one comes after it.
+const LANDMARK_TYPES = new Set(['mall', 'commercial', 'retail', 'university', 'college', 'hospital', 'attraction', 'hotel', 'marketplace', 'aerodrome'])
+// The area and the station named after it are this close; same names further
+// apart are different places (there are Kampung Barus in KL, Kedah and Terengganu).
+const SAME_PLACE_KM = 10
+// An area this wide has no single right point, so the app asks people to check the pin.
+const BIG_AREA_KM = 8
+
+const nameKey = (text) => text.toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+const firstPart = (label) => label.split(',')[0]
+
+/**
+ * Is this area the one that was asked for? Same name as the search ("Bangsar"),
+ * as its first part ("SS 2, Petaling Jaya"), as its short form in brackets
+ * ("Kuala Lumpur City Centre (KLCC)"), or as the map's own best answer ("TTDI"
+ * finds Taman Tun Dr Ismail). A condo called "Pavilion Embassy" is not
+ * "Pavilion KL", so it must not jump ahead of the mall.
+ */
+function isAskedFor(label, query, bestLabel) {
+  const name = nameKey(firstPart(label))
+  const short = firstPart(label).match(/\(([^)]+)\)/)?.[1]
+  const wanted = [query, firstPart(query), bestLabel ? firstPart(bestLabel) : ''].map(nameKey).filter(Boolean)
+  return wanted.includes(name) || (short !== undefined && wanted.includes(nameKey(short)))
+}
+
+/** The width of a result's box, corner to corner, in km (0 when unknown). */
+function spanKm(box) {
+  const [south, north, west, east] = Array.isArray(box) ? box.map(Number) : []
+  return [south, north, west, east].every(Number.isFinite) ? distanceInKm({ lat: south, lng: west }, { lat: north, lng: east }) : 0
+}
 
 /**
  * Turns Nominatim's answers into the list the user picks from:
- * real areas first, then everything else in the map's own order; a station
+ * the real area with that name first, then everything else in the map's own
+ * order (which already puts the best match first: a far-away statue named "ss15"
+ * in Sabah must not jump ahead of the SS15 station in Subang Jaya). A bus stop
+ * comes after the mall it is named after, a district after its town, and a whole
+ * state last. A station
  * and its stop with the same name within 300 m, or pieces of one street, are
  * shown once; at most 5.
  */
-export function locationCandidates(results) {
+export function locationCandidates(results, query = '') {
   if (!Array.isArray(results)) return []
   const valid = results.flatMap((r, order) => {
     const lat = Number(r?.lat), lng = Number(r?.lon)
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180 || typeof r.display_name !== 'string') return []
-    const type = typeof r.type === 'string' ? r.type : ''
-    return [{ lat, lng, label: r.display_name, type, rank: kindRank(type), isStop: STOP_TYPES.has(type), order }]
+    // "administrative" says nothing to people; addresstype says "city", "town", "suburb"…
+    const rawType = r.type === 'administrative' && typeof r.addresstype === 'string' ? r.addresstype : r.type
+    const type = typeof rawType === 'string' ? rawType : ''
+    const isState = r.addresstype === 'state'
+    const isDistrict = ['district', 'county'].includes(r.addresstype)
+    // Only drawn borders have a real size: a plain point gets a made-up box.
+    const isBig = r.category === 'boundary' && spanKm(r.boundingbox) > BIG_AREA_KM
+    return [{ lat, lng, label: r.display_name, type, isState, isDistrict, isBig, isStop: STOP_TYPES.has(type), order }]
   })
+  const best = valid[0]
+  for (const place of valid) {
+    const isArea = AREA_TYPES.has(place.type) && !place.isState
+    // The middle of Batu Pahat district is 11 km from Batu Pahat town, so the town goes first.
+    const hasTown = place.isDistrict && valid.some((other) => !other.isDistrict && !other.isState && AREA_TYPES.has(other.type) && nameKey(firstPart(other.label)) === nameKey(firstPart(place.label)))
+    place.rank = place.isState ? 3 : hasTown ? 2 : isArea && isAskedFor(place.label, query, best.label) && (best.isDistrict || best.isState || distanceInKm(place, best) <= SAME_PLACE_KM) ? 0 : 1
+  }
+  for (const stop of valid.filter((place) => place.isStop)) {
+    const named = nameKey(firstPart(stop.label))
+    if (valid.some((place) => LANDMARK_TYPES.has(place.type) && nameKey(firstPart(place.label)).startsWith(named) && distanceInKm(place, stop) <= 0.5)) stop.rank = 2
+  }
   valid.sort((a, b) => a.rank - b.rank || a.order - b.order)
 
   const firstName = (label) => label.split(',')[0].trim().toLocaleLowerCase()
@@ -142,8 +211,9 @@ export function locationCandidates(results) {
     if (!duplicate) kept.push(place)
   }
 
-  return kept.slice(0, 5).map(({ lat, lng, label, type, isStop }) => ({
+  return kept.slice(0, 5).map(({ lat, lng, label, type, isStop, isBig }) => ({
     lat, lng, label,
+    ...(isBig ? { isBig } : {}),
     locationType: isStop ? `${type.replaceAll('_', ' ')} · nearby stop, not the area itself` : type ? type.replaceAll('_', ' ') : 'map location',
   }))
 }

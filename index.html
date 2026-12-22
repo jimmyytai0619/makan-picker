@@ -2,6 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- For a few seconds after an update, a visitor can still get the old page, whose
+         files are gone: a blank screen. Load the page again, at most once a minute. -->
+    <script>
+      addEventListener('error', function (event) {
+        var file = event.target && (event.target.src || event.target.href)
+        if (!file || file.indexOf('/assets/') === -1) return
+        try {
+          if (Date.now() - Number(sessionStorage.getItem('reloaded-at')) < 60000) return
+          sessionStorage.setItem('reloaded-at', Date.now())
+        } catch (e) { return }
+        setTimeout(function () { location.reload() }, 1500)
+      }, true)
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <!-- "Add to Home Screen": the icon, the name under it, and opening full screen -->
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

@@ -26,6 +26,7 @@
 - **Spin your picks:** after 2 likes, a *Spin* button appears (with confetti) so the wheel chooses between them
 - **Not this one:** take the winner off the wheel and spin again; *Put it back* undoes it
 - **Share:** send the winner with its map pin, or ask friends to choose from your picks
+- **Exact location:** see your pin on a small map and drag it to where you'll be; GPS waits a few seconds for its sharpest reading
 - **Real places near you:** type an area or use GPS; cafes, restaurants, fast food, bakeries and bubble tea from OpenStreetMap
 - **Useful cards:** distance, address (or nearest road), cuisine, scheduled open / closed (Malaysia time), an exact coordinate pin plus a separate review search in Google Maps
 - **Go there:** one tap opens directions in Google Maps or Waze
