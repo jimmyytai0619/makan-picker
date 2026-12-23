@@ -2,11 +2,23 @@ import { useRef, useState } from 'react'
 import PinMap from './PinMap'
 import { geocode, reverseGeocode } from '../services/osm'
 import { isInMall } from '../utils/mall'
-import { googleMapsPlaceUrl, shortPlaceLabel } from '../utils/address'
+import { googleMapsPlaceUrl, placeNameAndAddress } from '../utils/address'
 import { getCurrentPosition, gpsWarnings } from '../utils/geo'
 import { formatDistance, formatTimeAgo } from '../utils/format'
 
 const PIN_LABEL = 'Pin on the map'
+
+/** One answer: the name, then a short address, then what kind of place it is. */
+function PlaceLines({ location }) {
+  const { name, address } = placeNameAndAddress(location.label)
+  return (
+    <span className="block [overflow-wrap:anywhere]">
+      <span className="block font-extrabold">{name}</span>
+      {address && <span className="block text-sm font-semibold text-plum/75">{address}</span>}
+      <span className="block text-xs font-normal text-plum/70">{location.locationType}</span>
+    </span>
+  )
+}
 
 /**
  * Lets the user choose WHERE to search: type an area, or use GPS.
@@ -98,7 +110,7 @@ export default function LocationPicker({ value, onChange }) {
         <PinMap center={value} outline={movedFrom.mall?.outline} onMove={handleMove} />
         <div className="grid grid-cols-2 gap-3">
           <button type="button" onClick={handleCancelMove} className="soft-button min-h-11 rounded-full bg-white px-3 text-sm font-extrabold text-plum">Cancel</button>
-          <button type="button" onClick={handleDoneMoving} className="soft-button min-h-11 rounded-full bg-candy-mint px-3 text-sm font-extrabold text-plum">Use this spot</button>
+          <button type="button" onClick={handleDoneMoving} className="soft-button min-h-11 rounded-full bg-candy-orchid px-3 text-sm font-extrabold text-plum">Use this spot</button>
         </div>
       </div>
     )
@@ -106,10 +118,12 @@ export default function LocationPicker({ value, onChange }) {
 
   if (value) {
     const isGps = value.label === 'My current location'
+    const chosen = placeNameAndAddress(value.label)
     return (
       <div className="flex flex-col gap-2 rounded-2xl border-2 border-plum/25 bg-candy-pink-soft/60 p-3">
-        <span className="block font-bold text-plum" title={isGps ? undefined : value.label}>
-          📍 {isGps ? 'My GPS position' : shortPlaceLabel(value.label)}
+        <span className="block text-plum [overflow-wrap:anywhere]" title={isGps ? undefined : value.label}>
+          <span className="block font-extrabold">📍 {isGps ? 'My GPS position' : chosen.name}</span>
+          {!isGps && chosen.address && <span className="block text-xs font-semibold text-plum/70">{chosen.address}</span>}
         </span>
         {isGps && (
           <span className="block text-xs font-semibold text-plum/70">
@@ -123,7 +137,7 @@ export default function LocationPicker({ value, onChange }) {
         <PinMap center={value} accuracyM={isGps ? value.accuracyM : null} outline={value.mall?.outline} />
         <span className="block text-xs font-semibold text-plum/70">Distances are measured from this pin.</span>
         <div className="flex flex-wrap items-center gap-2.5">
-          <button type="button" onClick={() => setMovedFrom(value)} className="soft-button min-h-10 rounded-full bg-candy-mint px-3.5 text-xs font-extrabold text-plum">Move the pin</button>
+          <button type="button" onClick={() => setMovedFrom(value)} className="soft-button min-h-10 rounded-full bg-candy-orchid px-3.5 text-xs font-extrabold text-plum">Move the pin</button>
           <a href={googleMapsPlaceUrl(value)} target="_blank" rel="noreferrer" aria-label={`Check the pin for ${value.label}`} className="soft-button flex min-h-10 items-center rounded-full bg-white px-3.5 text-xs font-extrabold text-plum">Google Maps ↗</a>
           <button
             type="button"
@@ -169,7 +183,7 @@ export default function LocationPicker({ value, onChange }) {
         type="button"
         onClick={handleUseGps}
         disabled={isLoading}
-        className="soft-button self-start min-h-11 rounded-full bg-candy-mint px-4 py-2 text-sm font-extrabold text-plum disabled:opacity-40"
+        className="soft-button self-start min-h-11 rounded-full bg-candy-orchid px-4 py-2 text-sm font-extrabold text-plum disabled:opacity-40"
       >
         {isLocating ? 'Finding your exact spot…' : '📍 Use my current location'}
       </button>
@@ -178,7 +192,7 @@ export default function LocationPicker({ value, onChange }) {
 
       {error && <p className="text-sm font-semibold text-rose-500">{error}</p>}
 
-      {results.length > 0 && <p className="text-sm font-bold text-plum/70">Tap the correct place below. You'll see it on a map next. Not here? Add the city, like "Kampung Baru Ipoh".</p>}
+      {results.length > 0 && <p className="text-sm font-bold text-plum/70">{results.isClosest ? 'Nothing has exactly that name. Did you mean one of these?' : 'Tap the correct place. Not here? Add the city, like "Kampung Baru Ipoh".'}</p>}
       {results.length > 0 && (
         <ul className="divide-y divide-candy-pink-soft overflow-hidden rounded-2xl border-2 border-plum bg-white">
           {results.map((r) => (
@@ -188,8 +202,7 @@ export default function LocationPicker({ value, onChange }) {
                 onClick={() => handlePick(r)}
                 className="w-full px-4 py-3 text-left font-semibold text-plum hover:bg-candy-pink-soft/60"
               >
-                <span className="block">{r.label}</span>
-                <span className="block text-xs font-normal text-plum/70">{r.locationType}</span>
+                <PlaceLines location={r} />
               </button>
             </li>
           ))}

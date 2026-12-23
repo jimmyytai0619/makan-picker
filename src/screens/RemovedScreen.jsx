@@ -44,7 +44,7 @@ export default function RemovedScreen({ removed, onRestore, onBack }) {
                 </span>
                 <button
                   onClick={() => onRestore(entry.id)}
-                  className="shrink-0 rounded-full bg-candy-mint px-3 py-1.5 text-xs font-extrabold text-emerald-800 transition active:scale-95"
+                  className="shrink-0 rounded-full bg-candy-orchid px-3 py-1.5 text-xs font-extrabold text-plum transition active:scale-95"
                 >
                   ↩️ Restore
                 </button>

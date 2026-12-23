@@ -104,7 +104,7 @@ export default function SavedScreen({ cafes, onAdd, onRemove }) {
             type="button"
             onClick={handleAddBulk}
             disabled={!bulkText.trim()}
-            className="mt-2 sticker-button w-full rounded-full bg-candy-mint py-3 font-black text-plum disabled:opacity-40"
+            className="mt-2 sticker-button w-full rounded-full bg-candy-orchid py-3 font-black text-plum disabled:opacity-40"
           >
             Add all
           </button>

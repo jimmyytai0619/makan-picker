@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatOsmAddress, formatReverseAddress, googleMapsPlaceUrl, safeWebsiteUrl, shortPlaceLabel } from './address'
+import { formatOsmAddress, formatReverseAddress, googleMapsPlaceUrl, safeWebsiteUrl, placeNameAndAddress, shortPlaceLabel } from './address'
 
 describe('formatOsmAddress', () => {
   it('builds "number street, postcode city"', () => {
@@ -131,4 +131,13 @@ describe('shortPlaceLabel', () => {
     ]
     for (const name of names) expect(shortPlaceLabel(name).length).toBeLessThanOrEqual(41)
   })
+})
+
+it('splits a full map name into the place and a short address', () => {
+  const split = (label) => Object.values(placeNameAndAddress(label))
+  expect(split('Cheras Traders Square, Balakong, Cheras, Kajang Municipal Council, Hulu Langat, Selangor, Malaysia')).toEqual(['Cheras Traders Square', 'Balakong, Cheras, Selangor'])
+  expect(split('Pavilion Kuala Lumpur, 168, Jalan Bukit Bintang, Bukit Bintang, Kuala Lumpur, 55100, Malaysia')).toEqual(['Pavilion Kuala Lumpur', '168 Jalan Bukit Bintang, Bukit Bintang, Kuala Lumpur'])
+  expect(split('168, Jalan Bukit Bintang, Kuala Lumpur, Malaysia')).toEqual(['168 Jalan Bukit Bintang', 'Kuala Lumpur'])
+  expect(split('Penang, Malaysia')).toEqual(['Penang', ''])
+  expect(split('')).toEqual(['', ''])
 })

@@ -93,3 +93,11 @@ it('says "none left", not "you hid them", when the last place was found closed',
   expect(emptyReason(1, 1, '')).toBe('hidden')
   expect(emptyReason(1, 0, '', true)).toBe('closed')
 })
+
+it('a bingsu craving also finds the dessert cafes that sell it, but not every cafe', () => {
+  const place = (name, cuisine = null) => ({ name, cuisine, category: 'cafe' })
+  expect(matchesKeywords(place('Oh My Bingsu'), 'bingsu')).toBe(true)
+  expect(matchesKeywords(place('Koori Dessert'), 'Bingsu')).toBe(true)
+  expect(matchesKeywords(place('Cheevit Cheeva', 'dessert'), 'bingsu')).toBe(true)
+  expect(matchesKeywords(place('Kopi Kita', 'coffee_shop'), 'bingsu')).toBe(false)
+})

@@ -12,7 +12,7 @@ const LIGHT_COUNT = 16 // little dots around the rim
 
 const POCKET_FILL = {
   pink: '#ffb8cc',
-  mint: '#bdeed9',
+  orchid: '#f0b9f2',
   lilac: '#dccdff',
   butter: '#ffeb9e',
   peach: '#ffd0b5',

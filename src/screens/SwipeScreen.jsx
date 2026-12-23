@@ -10,7 +10,7 @@ import EmptyResults from '../components/EmptyResults'
  * Tinder-style: swipe right (or ♥) for yum, left (or ✕) for nope.
  * ↩️ (or Backspace) brings back the last card, e.g. after an accidental swipe.
  * On a laptop, the ← and → arrow keys work too.
- * From the 2nd yum on, a "Spin" button appears at the top (with confetti),
+ * From the 2nd yum on, a "Spin" button appears above the buttons (with confetti),
  * so you can keep swiping or let the wheel choose whenever you like.
  *
  * @param {{
@@ -26,6 +26,8 @@ import EmptyResults from '../components/EmptyResults'
  *   onBack: () => void,
  * }} props
  */
+const swipeTip = 'shrink-0 text-sm font-extrabold text-plum'
+
 // The card behind: a little lower, smaller and paler than the top card.
 const BACK_DROP_PX = 20
 const BACK_SCALE = 0.95
@@ -201,19 +203,6 @@ export default function SwipeScreen({
         <button onClick={onBack} className="soft-button rounded-full bg-white px-4 py-2 text-sm font-extrabold text-plum">
           ← Filters
         </button>
-        {/* From 2 picks on: let the wheel choose, any time. Ignored while a card is
-            still flying away (not greyed out, so it doesn't flicker on every swipe). */}
-        {likedCount >= 2 && (
-          <span className="ml-auto animate-pop">
-            <button
-              onClick={() => { if (exit === null) onSpinPicks() }}
-              aria-label={`Spin my ${likedCount} picks`}
-              className="soft-button rounded-full bg-candy-pink-deep px-4 py-2 text-sm font-black text-white"
-            >
-              🎡 Spin
-            </button>
-          </span>
-        )}
         <button
           onClick={onShowPicks}
           className="soft-button rounded-full bg-candy-pink-soft px-4 py-2 text-sm font-black text-plum"
@@ -253,19 +242,34 @@ export default function SwipeScreen({
           </div>
         )}
         {/* key= gives every place a brand-new draggable card (and replays the pop after an undo) */}
-        <div key={current.id} ref={currentRef} className={cameBack ? 'animate-pop' : undefined}>
+        <div key={current.id} ref={currentRef} className={cameBack ? 'animate-pop' : currentIndex === 0 && !canUndo ? 'animate-swipe-hint motion-reduce:animate-none' : undefined}>
           <SwipeableCard onSwipe={handleSwiped} exit={exit} onProgress={handleProgress}>
             <RestaurantCard restaurant={current} minHeight={cardHeight || undefined} />
           </SwipeableCard>
         </div>
       </div>
 
-      <p className="text-center text-xs font-bold text-plum/70">Swipe right to save in Library 😋 · left to skip</p>
-
       {/* Always on screen, so liking never needs a scroll.
           While a card flies away, taps are ignored but the buttons are NOT greyed out:
           dimming them on every swipe looked like a flicker. */}
-      <div className="row sticky bottom-3 z-10 rounded-full bg-candy-butter px-4 pt-2 pb-3">
+      <div className="row sticky bottom-3 z-10 rounded-[2rem] bg-candy-butter px-4 pt-2 pb-3">
+      {/* Which way to swipe, and from 2 picks on the wheel: right above the buttons, where people look.
+          Spin is ignored while a card is still flying away (not greyed out, so it doesn't flicker). */}
+      <div className="mb-2 flex h-10 items-center justify-between gap-2">
+        <span className={swipeTip}><span aria-hidden="true">👈 </span>Nope</span>
+        {likedCount >= 2 ? (
+          <button
+            onClick={() => { if (exit === null) onSpinPicks() }}
+            aria-label={`Spin my ${likedCount} picks`}
+            className={`soft-button h-10 min-w-0 max-w-52 flex-1 rounded-full bg-candy-pink-deep px-2 text-base font-black whitespace-nowrap text-white ${celebrations > 0 ? 'animate-pop' : ''}`}
+          >
+            🎡 Spin<span className="max-[359px]:hidden"> {likedCount} picks</span>
+          </button>
+        ) : (
+          <span className="min-w-0 text-center text-xs font-bold text-plum/75">{likedCount === 1 ? 'One more ♥ to spin' : 'Swipe the card'}</span>
+        )}
+        <span className={swipeTip}>Yum<span aria-hidden="true"> 👉</span></span>
+      </div>
         <ActionButtons
           onSkip={() => { if (exit === null) setExit('left') }}
           onLike={() => { if (exit === null) setExit('right') }}

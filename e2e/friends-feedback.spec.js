@@ -177,9 +177,9 @@ test('swiping is steady: the buttons stay put and the card behind grows into pla
 
   // No empty gap under a short card: every card in the stack is the same height.
   const gapUnderCard = () => page.evaluate(() => {
-    const card = document.querySelector('.cursor-grab article').getBoundingClientRect()
-    const hint = [...document.querySelectorAll('p')].find(p => p.textContent.startsWith('Swipe right'))
-    return Math.round(hint.getBoundingClientRect().top - card.bottom)
+    const holder = document.querySelector('.cursor-grab')
+    const stack = holder.parentElement.parentElement // the buttons come right after it
+    return Math.round(stack.getBoundingClientRect().bottom - holder.querySelector('article').getBoundingClientRect().bottom)
   })
   for (const n of [2, 3, 4]) {
     if (n > 2) await page.getByRole('button', { name: 'Skip', exact: true }).click()
@@ -403,7 +403,7 @@ test('moving the pin searches from exactly where it was put', async ({ page }) =
   await page.mouse.move(box.x + 30, box.y + 150, { steps: 6 })
   await page.mouse.up()
   await page.getByRole('button', { name: 'Use this spot' }).click()
-  await expect(page.getByText('📍 Jalan Baru, Taman Desa')).toBeVisible()
+  await expect(page.getByText('📍 Jalan Baru', { exact: true })).toBeVisible()
   const after = await saved()
   expect(after.lat).toBeCloseTo(before.lat, 5)
   expect((after.lng - before.lng) * 111195 * Math.cos(before.lat * Math.PI / 180)).toBeGreaterThan(474)
@@ -446,13 +446,13 @@ test('a new area search clears the old answers first, so they cannot be tapped b
   const box = page.getByPlaceholder('e.g. Cheras, SS15, Mid Valley')
   await box.fill('First')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(page.getByRole('button', { name: /First, Kuala Lumpur/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /First Kuala Lumpur/ })).toBeVisible()
   await box.fill('Second')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(page.getByRole('button', { name: /First, Kuala Lumpur/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /First Kuala Lumpur/ })).toHaveCount(0)
   await expect.poll(() => Boolean(release)).toBe(true)
   release()
-  await expect(page.getByRole('button', { name: /Second, Kuala Lumpur/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Second Kuala Lumpur/ })).toBeVisible()
 })
 
 test('in a mall: only inside, with nearby, or outside, and a closed shop can be swapped', async ({ page }) => {
@@ -692,4 +692,44 @@ test('a like counts even when you open your picks before the card has flown away
   await expect(page.getByText('You liked 1 place. Tap one to go!')).toBeVisible()
   await page.getByRole('button', { name: /Keep swiping \(1 left\)/ }).click()
   await expect(page.getByText('2 / 2')).toBeVisible() // counted once, not twice
+})
+
+for (const size of [{ width: 320, height: 568 }, { width: 390, height: 664 }]) {
+  test(`swipe tips and Spin sit right above the buttons, always on screen, at ${size.width} px`, async ({ page }) => {
+    await page.setViewportSize(size)
+    await mockMap(page)
+    const third = { ...elements[1], id: 4, lat: 3.1025, tags: { name: 'Kedai Tiga', amenity: 'cafe' } }
+    await page.route('**/api/places?**', route => route.fulfill({ json: { elements: [...elements, third] } }))
+    await page.goto('/')
+    await selectLocation(page)
+    await page.getByRole('button', { name: 'Start swiping 💘' }).click()
+    for (const tip of ['Nope', 'Swipe the card', 'Yum']) await expect(page.getByText(tip, { exact: tip === 'Swipe the card' }).first()).toBeInViewport()
+    const like = page.getByRole('button', { name: 'Like', exact: true })
+    await like.click()
+    await expect(page.getByText('One more ♥ to spin')).toBeInViewport({ ratio: 1 })
+    await like.click()
+    const spin = page.getByRole('button', { name: 'Spin my 2 picks' })
+    await expect(spin).toBeInViewport({ ratio: 1 })
+    const [spinBox, likeBox] = [await spin.boundingBox(), await like.boundingBox()]
+    expect(likeBox.y - (spinBox.y + spinBox.height)).toBeGreaterThanOrEqual(0) // above it, not over it
+    expect(likeBox.y - (spinBox.y + spinBox.height)).toBeLessThan(24)
+    await spin.click()
+    await expect(page.getByText('2 places on the wheel')).toBeVisible()
+  })
+}
+
+test('a name typed slightly wrong still finds the place, shown as a name and a short address', async ({ page }) => {
+  await mockMap(page)
+  const full = 'Cheras Traders Square, Balakong, Cheras, Kajang Municipal Council, Hulu Langat, Selangor, 43200, Malaysia'
+  await page.route('**/nominatim.openstreetmap.org/search?**', route => route.fulfill({ json: [] }))
+  await page.route('**/photon.komoot.io/**', route => route.fulfill({ json: { features: [{ properties: { name: 'Cheras Traders Square', osm_type: 'W', osm_id: 7, countrycode: 'MY', city: 'Kajang' } }] } }))
+  await page.route('**/nominatim.openstreetmap.org/lookup?**', route => route.fulfill({ json: [{ osm_type: 'way', osm_id: 7, lat: '3.1015', lon: '101.6851', category: 'landuse', type: 'commercial', display_name: full }] }))
+  await page.goto('/')
+  await page.getByPlaceholder('e.g. Cheras, SS15, Mid Valley').fill('cheras trader square')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(page.getByText('Did you mean one of these?')).toBeVisible()
+  await expect(page.getByText('Balakong, Cheras, Selangor', { exact: true })).toBeVisible()
+  await expect(page.getByText('Kajang Municipal Council')).toHaveCount(0)
+  await page.getByRole('button', { name: /Cheras Traders Square/ }).click()
+  await expect(page.getByText('📍 Cheras Traders Square', { exact: true })).toBeVisible()
 })

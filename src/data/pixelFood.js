@@ -10,8 +10,8 @@ export const FOOD_COLORS = {
   o: '#f2a541',
   a: '#ff8a65', // salmon
   y: '#ffd95e',
-  g: '#5bb974',
-  d: '#2f8a52',
+  g: '#9b6fd0',
+  d: '#7448a8',
   b: '#8a4b2d',
   n: '#5a2f1f',
   t: '#f0c98c',
@@ -39,6 +39,7 @@ export const FOOD_ART = {
   hotpot: ['....b..b', '.....b..', '....b..b', '........', '..kkkkkk', '.kooowwo', '.koggwwo', 'kkkkkkkk', 'krrrrrrr', 'kkrrrryy', '.krrrryy', '.krrrrrr', '..krrrrr', '...kkkkk', '...kk...', '........'],
   steak: ['................', '................', '...kkkkkkkkk....', '..kbbbbbbbbbkk..', '.kbrrrrrrrrbbbk.', '.kbrrwwrrrrrrbk.', '.kbrwwwwrrrrrbk.', '.kbrrwwrrrrrrbk.', '.kbrrrrrrrwrrbk.', '..kbrrrrrwrrrbk.', '...kbbrrrrrrbk..', '....kkbbbbbbk...', '......kkkkkk....', '................', '................', '................'],
   wrap: ['........', '........', '..kkkkkk', '.kgrggrr', '.kggbbgg', '.kwgbbgw', 'kkkkkkkk', 'kttttttt', 'kttottto', 'kttttttt', '.kttttot', '.ktotttt', '..kttttt', '...ktttt', '....kkkk', '........'],
+  bingsu: ['.......kkk......', '......kpppk.....', '.....kkprpkk....', '....kwwkkkwwk...', '...kwwwwwwwwwk..', '..kwwowwwwbwwwk.', '..kwoowwwbbwwwk.', '.kwwwwwrwwwwoowk', '.kwbwwwwwwwwowwk', 'kkkkkkkkkkkkkkkk', 'kssssssssssssssk', '.kswsswsswsswsk.', '..kssssssssssk..', '...kkkkkkkkkk...', '.....kssssk.....', '....kkkkkkkk....'],
   cendol: ['........', '......kk', '.....kww', '....kwwr', '...kwwrr', '..kwwwwr', '..kgwgww', '.kwgwggw', 'kkkkkkkk', 'klllllll', '.kllwlll', '..klllll', '...kkkkk', '......kl', '....kkkk', '........'],
   heart: ['........', '........', '..kkk...', '.kpppk..', 'kpwppppk', 'kpwppppp', 'kppppppp', 'kppppppp', '.kpppppp', '..kppppp', '...kpppp', '....kppp', '.....kpp', '......kp', '.......k', '........'],
   // Not on cards: a steamed bun friend for the home page, and a sauce bottle for the table.
