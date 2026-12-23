@@ -16,7 +16,7 @@ const QUICK_CRAVINGS = [
   ['mamak', 'roti'],
   ['bingsu', 'bingsu'],
   ['dim sum', 'dimsum'],
-  ['bubble tea', 'boba'],
+  ['milk tea', 'boba'],
   ['western', 'steak'],
 ]
 
@@ -220,7 +220,7 @@ export default function FilterScreen({ initialFilters, signedIn = false, recentC
           <input
             ref={cravingRef}
             type="text"
-            placeholder="e.g. mamak, nasi lemak, bubble tea"
+            placeholder="e.g. mamak, nasi lemak, milk tea"
             value={cuisineKeyword}
             onChange={(e) => setCuisineKeyword(e.target.value)}
             className={inputClass}
