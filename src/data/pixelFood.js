@@ -42,6 +42,9 @@ export const FOOD_ART = {
   bingsu: ['.......kkk......', '......kpppk.....', '.....kkprpkk....', '....kwwkkkwwk...', '...kwwwwwwwwwk..', '..kwwowwwwbwwwk.', '..kwoowwwbbwwwk.', '.kwwwwwrwwwwoowk', '.kwbwwwwwwwwowwk', 'kkkkkkkkkkkkkkkk', 'kssssssssssssssk', '.kswsswsswsswsk.', '..kssssssssssk..', '...kkkkkkkkkk...', '.....kssssk.....', '....kkkkkkkk....'],
   cendol: ['........', '......kk', '.....kww', '....kwwr', '...kwwrr', '..kwwwwr', '..kgwgww', '.kwgwggw', 'kkkkkkkk', 'klllllll', '.kllwlll', '..klllll', '...kkkkk', '......kl', '....kkkk', '........'],
   heart: ['........', '........', '..kkk...', '.kpppk..', 'kpwppppk', 'kpwppppp', 'kppppppp', 'kppppppp', '.kpppppp', '..kppppp', '...kpppp', '....kppp', '.....kpp', '......kp', '.......k', '........'],
+  // Only for the home screen toy; the lobster is its rare find.
+  chickenRice: ['................', '................', '................', '................', '...kkkk.........', '..kyyyyk..kkkk..', '.kyywyyykkttook.', 'kyyyywyykoowoowk', 'kyywyyyykwwkwwkk', 'kyyyyyyykwwkwwrk', 'kyyywyyykwwkwrrk', 'kkkkkkkkkkkkkkkk', '.kwwwwwwwwwwwwk.', '..kkkkkkkkkkkk..', '................', '................'],
+  lobster: ['........', '.kkk....', 'krrk.k..', 'krkrk.k.', 'krrrk..k', '.krrk.kk', '..krkkrr', '...krrrr', '...krwkr', '..kkrrrr', '.krkrrrr', '..kkraaa', '.krkrrrr', '..kkraaa', '...krrrr', '..kkkkkk'],
   // Not on cards: a steamed bun friend for the home page, and a sauce bottle for the table.
   pau: ['........', '........', '......kk', '....kkww', '...kwwkw', '..kwwwwk', '.kwwwwww', '.kwwwwww', 'kwwwkwww', 'kwwwkwww', 'kwppwwwk', 'kwwwwwww', '.kwwwwww', '..kkkkkk', '........', '........'],
   sauce: ['.......k', '......kg', '......kg', '.....kkk', '.....krr', '....krrr', '...krrrr', '...krrrr', '...kwwww', '...kwwrr', '...kwwrr', '...kwwww', '...krrrr', '...krrrr', '...kkkkk', '........'],

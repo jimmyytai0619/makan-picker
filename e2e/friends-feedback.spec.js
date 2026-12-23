@@ -644,6 +644,26 @@ test('the cat and dog still show the dish after visiting another tab', async ({ 
   await expect(page.getByRole('button', { name: /Look for/ })).toBeVisible()
 })
 
+test('the toy has a rare dish with confetti, never twice in a row', async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => 0.01 })
+  await page.goto('/')
+  const toy = page.getByRole('button', { name: 'Tap for a food idea' })
+  const confetti = page.locator('.animate-confetti')
+  await toy.click()
+  await expect(page.getByRole('status').first()).toHaveText('Rare! Lobster!')
+  await expect(confetti.first()).toBeAttached()
+  // Coming back from another tab shows the lobster, without a second party.
+  await page.getByRole('button', { name: '⭐ Library' }).click()
+  await page.getByRole('button', { name: '🍜 Decide' }).click()
+  await expect(page.getByRole('status').first()).toHaveText('Rare! Lobster!')
+  await expect(confetti).toHaveCount(0)
+  await toy.click()
+  await expect(page.getByRole('status').first()).toHaveText('Nasi lemak!')
+  await expect(confetti).toHaveCount(0)
+  await page.getByRole('button', { name: 'Look for nasi lemak' }).click()
+  await expect(page.getByPlaceholder('e.g. mamak, nasi lemak, bubble tea')).toHaveValue('nasi lemak')
+})
+
 test("the phone's Back button goes back one screen, and leaves only from the first one", async ({ page }) => {
   await mockMap(page)
   await page.goto('about:blank')

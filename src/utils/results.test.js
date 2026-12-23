@@ -94,6 +94,21 @@ it('says "none left", not "you hid them", when the last place was found closed',
   expect(emptyReason(1, 0, '', true)).toBe('closed')
 })
 
+it('a milk tea craving finds the bubble tea shops', () => {
+  const place = (name, cuisine = null) => ({ name, cuisine, category: 'beverages' })
+  expect(matchesKeywords(place('Tealive'), 'Milk tea')).toBe(true)
+  expect(matchesKeywords(place('The Alley', 'bubble tea'), 'milk tea')).toBe(true)
+  expect(matchesKeywords(place('Juice Works', 'juice'), 'milk tea')).toBe(false)
+})
+
+it('char kuey teow and steamboat are found however the map spells them', () => {
+  const place = (name, cuisine = null) => ({ name, cuisine, category: 'restaurant' })
+  expect(matchesKeywords(place('Siam Road Charcoal Char Koay Teow'), 'char kuey teow')).toBe(true)
+  expect(matchesKeywords(place('Ah Leng', 'noodle'), 'char kuey teow')).toBe(true)
+  expect(matchesKeywords(place('Haidilao Hot Pot'), 'steamboat')).toBe(true)
+  expect(matchesKeywords(place('Pizza Hut', 'pizza'), 'char kuey teow, steamboat')).toBe(false)
+})
+
 it('a bingsu craving also finds the dessert cafes that sell it, but not every cafe', () => {
   const place = (name, cuisine = null) => ({ name, cuisine, category: 'cafe' })
   expect(matchesKeywords(place('Oh My Bingsu'), 'bingsu')).toBe(true)
