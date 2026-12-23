@@ -24,6 +24,7 @@
   --color-candy-blue: #5db4f5;
   --color-plum: #4b3350;
   --color-cream: #fff8f3;
+  --color-sky: #e6f3ff;
 
   --animate-float: float 3s ease-in-out infinite;
   --animate-pop: pop 450ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
@@ -131,7 +132,7 @@
 }
 
 body {
-  background-color: var(--color-cream);
+  background-color: var(--color-sky);
 }
 
 /* Snacks falling in the loading mini game. Outside @theme on purpose: each snack
@@ -316,6 +317,23 @@ body {
   .wheel-light {
     animation: none;
   }
+}
+
+/* The sky behind every screen: one plain, pale blue, with a pixel cloud now and then at
+   the edges. Nothing sits behind the words, so they stay easy to read. */
+.sky {
+  background-color: var(--color-sky);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='900' shape-rendering='crispEdges'%3E%3Cpath transform='translate(0 612) scale(5)' fill='%23fff' d='M4 0h5v1h2v1h3v1h2v2H0V3h1V2h2V1h1z'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='900' shape-rendering='crispEdges'%3E%3Cpath transform='translate(0 790) scale(5)' fill='%23fff' d='M4 0h5v1h2v1h3v1h2v2H0V3h1V2h2V1h1z'/%3E%3C/svg%3E");
+  background-repeat: repeat-y;
+  background-position: right -8px top, left -30px top;
+}
+/* One more beside "Sign in" on the first screen, where that corner is empty. */
+.cloud {
+  width: 80px;
+  height: 25px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='25' viewBox='0 0 16 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' d='M4 0h5v1h2v1h3v1h2v2H0V3h1V2h2V1h1z'/%3E%3C/svg%3E") no-repeat;
 }
 
 /* Kuala Lumpur along the bottom of the page, behind everything */

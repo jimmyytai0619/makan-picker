@@ -209,7 +209,7 @@ test('nothing to show: says why, on the swipe screen and the wheel', async ({ pa
   await mockMap(page)
   await page.goto('/')
   await selectLocation(page)
-  await page.getByPlaceholder('e.g. mamak, nasi lemak, bubble tea').fill('laksa')
+  await page.getByPlaceholder('e.g. mamak, nasi lemak, milk tea').fill('laksa')
   await page.getByRole('button', { name: 'Start swiping 💘' }).click()
   await expect(page.getByText('Nothing found for "laksa"')).toBeVisible()
   await page.getByRole('button', { name: 'Change filters' }).click()
@@ -217,7 +217,7 @@ test('nothing to show: says why, on the swipe screen and the wheel', async ({ pa
   // No craving: the area itself is empty, so don't blame the filters.
   await page.reload()
   await page.route('**/api/places?**', route => route.fulfill({ json: { elements: [] } }))
-  await page.getByPlaceholder('e.g. mamak, nasi lemak, bubble tea').fill('')
+  await page.getByPlaceholder('e.g. mamak, nasi lemak, milk tea').fill('')
   await page.getByRole('button', { name: 'Start swiping 💘' }).click()
   await expect(page.getByText('No food places found here')).toBeVisible()
   await page.getByRole('button', { name: 'Change filters' }).click()
@@ -335,7 +335,7 @@ test("the toy's food idea fills in the craving, once", async ({ page }) => {
   const use = page.getByRole('button', { name: /Look for/ })
   await use.click()
   const idea = (await use.textContent()).replace(/^.*Look for /, '').trim()
-  const craving = page.getByPlaceholder('e.g. mamak, nasi lemak, bubble tea')
+  const craving = page.getByPlaceholder('e.g. mamak, nasi lemak, milk tea')
   await expect(craving).toHaveValue(idea)
   await expect(craving).toBeInViewport()
   // Cleared by hand, it stays cleared after visiting another tab.
@@ -661,7 +661,7 @@ test('the toy has a rare dish with confetti, never twice in a row', async ({ pag
   await expect(page.getByRole('status').first()).toHaveText('Nasi lemak!')
   await expect(confetti).toHaveCount(0)
   await page.getByRole('button', { name: 'Look for nasi lemak' }).click()
-  await expect(page.getByPlaceholder('e.g. mamak, nasi lemak, bubble tea')).toHaveValue('nasi lemak')
+  await expect(page.getByPlaceholder('e.g. mamak, nasi lemak, milk tea')).toHaveValue('nasi lemak')
 })
 
 test("the phone's Back button goes back one screen, and leaves only from the first one", async ({ page }) => {
