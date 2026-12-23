@@ -49,9 +49,9 @@ export function sceneAt(ms) {
  * Draws one moment.
  * @param {(x: number, y: number, w: number, h: number, color: string) => void} square
  * @param {ReturnType<typeof sceneAt>} scene
- * @param {{ dish?: string | null, blink?: boolean }} options  dish: a key of FOOD_ART
+ * @param {{ dish?: string | null, blink?: boolean, rare?: boolean }} options  dish: a key of FOOD_ART, rare: sparkles around it
  */
-export function drawScene(square, scene, { dish = null, blink = false } = {}) {
+export function drawScene(square, scene, { dish = null, blink = false, rare = false } = {}) {
   const box = (x, y, w, h, color) => square(x, y, w, h, COLORS[color] ?? color)
   const art = (rows, left, top) => rows.forEach((row, y) => {
     for (const run of row.matchAll(/([a-z])\1*/g)) box(left + run.index, top + y, run[0].length, 1, run[1])
@@ -79,6 +79,10 @@ export function drawScene(square, scene, { dish = null, blink = false } = {}) {
     const rows = FOOD_ART[dish].map(fullRow)
     while (/^\.+$/.test(rows.at(-1))) rows.pop() // so every dish stands on the plate
     art(rows, 30, TABLE_Y + 1 - rows.length - scene.food)
+    if (rare) for (const [x, y] of [[26, 22], [48, 20], [24, 32], [51, 31], [31, 14], [43, 12]]) {
+      box(x - 1, y - 2, 3, 5, 'k'); box(x - 2, y - 1, 5, 3, 'k')
+      box(x, y - 1, 1, 3, 'y'); box(x - 1, y, 3, 1, 'y'); box(x, y, 1, 1, 'w')
+    }
   }
 
   // The tudung saji: a woven dome with zigzag stripes
