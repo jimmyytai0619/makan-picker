@@ -13,6 +13,7 @@ import { useBackButton } from './hooks/useBackButton'
 import { SEARCHING } from './utils/screenPath'
 import { AccountBar, AccountError, SignInPrompt } from './components/AccountBar'
 import PetTable from './components/PetTable'
+import Clouds from './components/Clouds'
 import Credits from './components/Credits'
 import Logo from './components/Logo'
 import { cleanFilters, readStored, writeStored, loadPreviousSearch, validPlaces } from './utils/preferences'
@@ -479,10 +480,10 @@ export default function App() {
   const showTabs = !isSearching && (screen === SCREENS.FILTER || screen === SCREENS.SAVED || screen === SCREENS.LIBRARY)
 
   return (
-    <div className="relative min-h-dvh sky overflow-x-clip font-sans text-plum">
+    <div className="relative min-h-dvh bg-sky overflow-x-clip font-sans text-plum">
       {/* max-w-md keeps it phone-sized even on your Mac's big screen */}
+      <Clouds />
       <div className="awning absolute inset-x-0 top-0" aria-hidden="true" />
-      {showTabs && screen === SCREENS.FILTER && <div className="cloud absolute top-11 left-6" aria-hidden="true" />}
       <div className="skyline absolute inset-x-0 bottom-0" aria-hidden="true" />
       <main className="relative mx-auto flex min-h-dvh max-w-md flex-col gap-4 px-4 pb-6 pt-10">
         <header>
