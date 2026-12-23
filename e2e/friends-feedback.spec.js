@@ -750,3 +750,20 @@ test('a name typed slightly wrong still finds the place, shown as a name and a s
   await page.getByRole('button', { name: /Cheras Traders Square/ }).click()
   await expect(page.getByText('📍 Cheras Traders Square', { exact: true })).toBeVisible()
 })
+
+test('the map credits show first, close by themselves after 5 seconds on screen, and the i opens them again', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.goto('/')
+  const words = page.getByRole('link', { name: 'OpenStreetMap', exact: true })
+  await expect(words).toBeVisible()
+  await page.waitForTimeout(5500)
+  await expect(words).toBeVisible() // further down the page, not seen yet: it waits
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  const height = await page.evaluate(() => document.documentElement.scrollHeight)
+  await page.waitForTimeout(3500)
+  await expect(words).toBeVisible()
+  await expect(words).toHaveCount(0, { timeout: 4000 })
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(height) // nothing moves
+  await page.getByRole('button', { name: 'Map credits and privacy' }).click()
+  for (const name of ['OpenStreetMap', 'Geoapify', 'Privacy']) await expect(page.getByRole('link', { name, exact: true })).toBeInViewport()
+})

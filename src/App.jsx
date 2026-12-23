@@ -13,6 +13,7 @@ import { useBackButton } from './hooks/useBackButton'
 import { SEARCHING } from './utils/screenPath'
 import { AccountBar, AccountError, SignInPrompt } from './components/AccountBar'
 import PetTable from './components/PetTable'
+import Credits from './components/Credits'
 import Logo from './components/Logo'
 import { cleanFilters, readStored, writeStored, loadPreviousSearch, validPlaces } from './utils/preferences'
 import { ALL_PLACE_TYPES } from './data/placeTypes'
@@ -555,32 +556,7 @@ export default function App() {
         {screen === SCREENS.FILTER && likedRestaurants.length > 0 && <button onClick={() => setScreen(SCREENS.PICKS)} className="soft-button rounded-full bg-white px-4 py-3 font-extrabold text-candy-pink-deep">💖 Reopen my {likedRestaurants.length} {likedRestaurants.length === 1 ? 'pick' : 'picks'}</button>}
         {renderScreen()}
 
-        {/* Required by OpenStreetMap's licence (ODbL) */}
-        <footer className="text-center text-[0.6875rem] text-plum/75">
-          ©{' '}
-          <a
-            href="https://www.openstreetmap.org/copyright"
-            target="_blank"
-            rel="noreferrer"
-            className="font-semibold text-plum/75 hover:text-candy-pink-deep"
-          >
-            OpenStreetMap
-          </a>
-          {/* Required by Geoapify's free plan (the backup map search in api/places.js) */}
-          {' · Powered by '}
-          <a
-            href="https://www.geoapify.com/"
-            target="_blank"
-            rel="noreferrer"
-            className="font-semibold text-plum/75 hover:text-candy-pink-deep"
-          >
-            Geoapify
-          </a>
-          {' · '}
-          <a href="/privacy.html" className="font-semibold text-plum/75 hover:text-candy-pink-deep">
-            Privacy
-          </a>
-        </footer>
+        <Credits />
       </main>
     </div>
   )
