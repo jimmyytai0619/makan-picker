@@ -4,7 +4,6 @@ import { drawScene, REVEAL_MS, SCENE, SCENE_MS, sceneAt } from '../utils/petScen
 
 // What's under the cover: the words, the craving to look for, and its drawing.
 const IDEAS = [
-  { say: 'Laksa?', craving: 'laksa', dish: 'noodles' },
   { say: 'Nasi lemak!', craving: 'nasi lemak', dish: 'rice' },
   { say: 'Roti canai?', craving: 'roti', dish: 'roti' },
   { say: 'Cendol time', craving: 'cendol', dish: 'cendol' },
@@ -13,7 +12,6 @@ const IDEAS = [
   { say: 'Mamak!', craving: 'mamak', dish: 'roti' },
   { say: 'Bak kut teh?', craving: 'bak kut teh', dish: 'hotpot' },
   { say: 'Burger?', craving: 'burger', dish: 'burger' },
-  { say: 'Char kuey teow?', craving: 'char kuey teow', dish: 'charKueyTeow' },
   { say: 'Chicken rice?', craving: 'chicken rice', dish: 'chickenRice' },
   { say: 'Milk tea?', craving: 'milk tea', dish: 'boba' },
   { say: 'Steamboat?', craving: 'steamboat', dish: 'hotpot' },

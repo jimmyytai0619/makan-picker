@@ -658,10 +658,10 @@ test('the toy has a rare dish with confetti, never twice in a row', async ({ pag
   await expect(page.getByRole('status').first()).toHaveText('Rare! Lobster!')
   await expect(confetti).toHaveCount(0)
   await toy.click()
-  await expect(page.getByRole('status').first()).toHaveText('Laksa?')
+  await expect(page.getByRole('status').first()).toHaveText('Nasi lemak!')
   await expect(confetti).toHaveCount(0)
-  await page.getByRole('button', { name: 'Look for laksa' }).click()
-  await expect(page.getByPlaceholder('e.g. mamak, nasi lemak, bubble tea')).toHaveValue('laksa')
+  await page.getByRole('button', { name: 'Look for nasi lemak' }).click()
+  await expect(page.getByPlaceholder('e.g. mamak, nasi lemak, bubble tea')).toHaveValue('nasi lemak')
 })
 
 test("the phone's Back button goes back one screen, and leaves only from the first one", async ({ page }) => {
