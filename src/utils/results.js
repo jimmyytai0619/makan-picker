@@ -15,6 +15,10 @@ function parseKeywords(text) {
 // map (none in 5 of 6 busy areas, Dec 2026), but the dessert cafes that sell it are there.
 const ALSO_MEANS = {
   bingsu: ['bingsoo', 'hanbing', 'shaved ice', 'snow ice', 'dessert'],
+  // Same dish, many spellings; and the noodle shops, as few put this dish in their name.
+  'char kuey teow': ['kuey teow', 'kway teow', 'koay teow', 'kuay teow', 'kuetiau', 'noodle'],
+  steamboat: ['hot pot', 'hotpot'],
+  'milk tea': ['bubble tea', 'boba', 'tealive', 'chatime', 'gong cha'], // the map says bubble tea
 }
 
 /**

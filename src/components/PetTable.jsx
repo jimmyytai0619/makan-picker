@@ -13,6 +13,14 @@ const IDEAS = [
   { say: 'Mamak!', craving: 'mamak', dish: 'roti' },
   { say: 'Bak kut teh?', craving: 'bak kut teh', dish: 'hotpot' },
   { say: 'Burger?', craving: 'burger', dish: 'burger' },
+  { say: 'Char kuey teow?', craving: 'char kuey teow', dish: 'charKueyTeow' },
+  { say: 'Chicken rice?', craving: 'chicken rice', dish: 'chickenRice' },
+  { say: 'Milk tea?', craving: 'milk tea', dish: 'boba' },
+  { say: 'Steamboat?', craving: 'steamboat', dish: 'hotpot' },
+  { say: 'Sushi?', craving: 'sushi', dish: 'sushi' },
+  { say: 'Pizza?', craving: 'pizza', dish: 'pizza' },
+  { say: 'Ice cream!', craving: 'ice cream', dish: 'iceCream' },
+  { say: 'Kopi time', craving: 'kopi', dish: 'kopi' },
 ]
 
 // The lucky one: about 1 tap in 20, with sparkles and confetti.
