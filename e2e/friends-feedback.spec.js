@@ -787,3 +787,26 @@ test('the map credits show first, close by themselves after 5 seconds on screen,
   await page.getByRole('button', { name: 'Map credits and privacy' }).click()
   for (const name of ['OpenStreetMap', 'Geoapify', 'Privacy']) await expect(page.getByRole('link', { name, exact: true })).toBeInViewport()
 })
+
+test('the clouds float slowly, never catch a tap, and stand still without motion', async ({ page }) => {
+  await page.goto('/')
+  const clouds = page.locator('.cloud')
+  await expect(clouds).toHaveCount(5)
+  const lefts = () => clouds.evaluateAll((all) => all.map((cloud) => cloud.getBoundingClientRect().left))
+  const before = await lefts()
+  await page.waitForTimeout(1500)
+  const moved = (await lefts()).map((left, i) => left - before[i])
+  for (const px of moved) expect(px).toBeGreaterThan(2)
+  for (const px of moved) expect(px).toBeLessThan(40)
+  // A tap in the middle of a cloud lands on what is there, not on the cloud.
+  expect(await page.evaluate(() => [...document.querySelectorAll('.cloud')].some((cloud) => {
+    const { x, y, width, height } = cloud.getBoundingClientRect()
+    return cloud.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+  }))).toBe(false)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.waitForTimeout(100) // the frame that was already on its way
+  const still = await lefts()
+  await page.waitForTimeout(600)
+  expect(await lefts()).toEqual(still)
+  expect(new Set(still.map(Math.round)).size).toBe(5)
+})

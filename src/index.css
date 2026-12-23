@@ -319,21 +319,17 @@ body {
   }
 }
 
-/* The sky behind every screen: one plain, pale blue, with a pixel cloud now and then at
-   the edges. Nothing sits behind the words, so they stay easy to read. */
-.sky {
-  background-color: var(--color-sky);
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='900' shape-rendering='crispEdges'%3E%3Cpath transform='translate(0 612) scale(5)' fill='%23fff' d='M4 0h5v1h2v1h3v1h2v2H0V3h1V2h2V1h1z'/%3E%3C/svg%3E"),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='900' shape-rendering='crispEdges'%3E%3Cpath transform='translate(0 790) scale(5)' fill='%23fff' d='M4 0h5v1h2v1h3v1h2v2H0V3h1V2h2V1h1z'/%3E%3C/svg%3E");
-  background-repeat: repeat-y;
-  background-position: right -8px top, left -30px top;
-}
-/* One more beside "Sign in" on the first screen, where that corner is empty. */
+/* The clouds behind every screen (components/Clouds.jsx) float from left to right. */
 .cloud {
-  width: 80px;
-  height: 25px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='25' viewBox='0 0 16 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' d='M4 0h5v1h2v1h3v1h2v2H0V3h1V2h2V1h1z'/%3E%3C/svg%3E") no-repeat;
+  animation: drift linear infinite;
+}
+@keyframes drift {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100vw);
+  }
 }
 
 /* Kuala Lumpur along the bottom of the page, behind everything */
@@ -349,6 +345,9 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .cloud {
+    animation-play-state: paused; /* still spread out, but standing still */
+  }
   .toy-shell,
   .soft-button,
   .sticker-button {
