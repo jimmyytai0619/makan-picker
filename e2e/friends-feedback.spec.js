@@ -718,6 +718,23 @@ for (const size of [{ width: 320, height: 568 }, { width: 390, height: 664 }]) {
   })
 }
 
+test('a misspelled place is found even when the spare search service is down', async ({ page }) => {
+  await mockMap(page)
+  await page.route('**/photon.komoot.io/**', route => route.abort())
+  await page.route('**/nominatim.openstreetmap.org/search?**', route => {
+    const q = new URL(route.request().url()).searchParams.get('q')
+    return route.fulfill({ json: q === 'cheras traders square' ? [{ lat: '3.1015', lon: '101.6851', category: 'landuse', type: 'commercial', display_name: 'Cheras Traders Square, Balakong, Selangor, Malaysia' }] : [] })
+  })
+  await page.goto('/')
+  const box = page.getByPlaceholder('e.g. Cheras, SS15, Mid Valley')
+  await box.fill('cheras trader square')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(page.getByRole('button', { name: /Cheras Traders Square Balakong, Selangor/ })).toBeVisible()
+  await box.fill('zzqqxx')
+  await page.getByRole('button', { name: 'Search', exact: true }).click()
+  await expect(page.getByText(/No place found\. Check the spelling/)).toBeVisible({ timeout: 15000 })
+})
+
 test('a name typed slightly wrong still finds the place, shown as a name and a short address', async ({ page }) => {
   await mockMap(page)
   const full = 'Cheras Traders Square, Balakong, Cheras, Kajang Municipal Council, Hulu Langat, Selangor, 43200, Malaysia'
@@ -727,7 +744,7 @@ test('a name typed slightly wrong still finds the place, shown as a name and a s
   await page.goto('/')
   await page.getByPlaceholder('e.g. Cheras, SS15, Mid Valley').fill('cheras trader square')
   await page.getByRole('button', { name: 'Search', exact: true }).click()
-  await expect(page.getByText('Did you mean one of these?')).toBeVisible()
+  await expect(page.getByText('Did you mean one of these?')).toBeVisible({ timeout: 15000 }) // after trying 3 spellings, a second apart
   await expect(page.getByText('Balakong, Cheras, Selangor', { exact: true })).toBeVisible()
   await expect(page.getByText('Kajang Municipal Council')).toHaveCount(0)
   await page.getByRole('button', { name: /Cheras Traders Square/ }).click()

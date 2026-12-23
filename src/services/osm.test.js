@@ -427,18 +427,34 @@ describe('a name typed slightly wrong', () => {
   const feature = (name, id, extra = {}) => ({ properties: { name, osm_type: 'W', osm_id: id, countrycode: 'MY', city: 'Kajang', osm_value: 'commercial', ...extra } })
   const detail = (name, id, type = 'commercial') => ({ osm_type: 'way', osm_id: id, lat: '3.03', lon: String(101.76 + id / 1000), category: 'landuse', type, display_name: `${name}, Kajang, Selangor, Malaysia` })
   async function search(text, { photon, lookup = [], exact = [] }) {
-    vi.useFakeTimers()
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     const asked = []
     vi.stubGlobal('fetch', vi.fn(async (url) => {
       asked.push(String(url))
       if (String(url).includes('photon')) return photon instanceof Error ? Promise.reject(photon) : answer(200, { features: photon })
-      return answer(200, String(url).includes('/lookup') ? lookup : exact)
+      if (String(url).includes('/lookup')) return answer(200, lookup)
+      return answer(200, typeof exact === 'function' ? exact(new URL(url).searchParams.get('q')) : exact)
     }))
     const result = geocode(text)
-    await vi.runAllTimersAsync()
+    let done = false
+    result.finally(() => { done = true })
+    while (!done) { // the word list is a real download, which the pretend clock can't hurry
+      await vi.advanceTimersByTimeAsync(500)
+      await new Promise((resolve) => setImmediate(resolve))
+    }
+    await vi.runAllTimersAsync() // the 1-second gap after the last question, or the next test waits for it forever
     return { list: await result, asked }
   }
-  it('finds Cheras Traders Square from "cheras trader square", closest spelling first', async () => {
+  it('fixes the spelling itself, without asking Photon', async () => {
+    const { list, asked } = await search('cheras trader square', {
+      photon: new Error('down'),
+      exact: (q) => (q === 'cheras traders square' ? [detail('Cheras Traders Square', 1)] : []),
+    })
+    expect(list[0].label).toMatch(/^Cheras Traders Square/)
+    expect(list.isClosest).toBe(true)
+    expect(asked.some((url) => url.includes('photon'))).toBe(false)
+  })
+  it('asks Photon as a spare: finds Cheras Traders Square from "cheras trader square", closest spelling first', async () => {
     const { list, asked } = await search('cheras trader square', {
       photon: [feature('Cheras Traders Square', 1), feature('Car park', 2, { osm_value: 'service' }), feature('Jalan Dataran Cheras 9', 3), feature('Cheras Traders Square', 4, { countrycode: 'SG' })],
       lookup: [detail('Cheras Traders Square', 1)],
