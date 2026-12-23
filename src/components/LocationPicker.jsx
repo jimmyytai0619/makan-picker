@@ -49,7 +49,7 @@ export default function LocationPicker({ value, onChange }) {
     try {
       const found = await geocode(query)
       setResults(found)
-      if (found.length === 0) setError('No place found. Try a bigger area name, e.g. "Cheras".')
+      if (found.length === 0) setError('No place found. Check the spelling, or try a bigger area, e.g. "Cheras".')
     } catch (err) {
       setError(err.message)
     } finally {

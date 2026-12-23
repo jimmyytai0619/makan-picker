@@ -18,6 +18,7 @@
 import { fetchWithTimeout } from '../utils/network'
 import { distanceInKm } from '../utils/geo'
 import { formatOsmAddress, formatReverseAddress } from '../utils/address'
+import { otherSpellings } from '../utils/spelling'
 import { formatFloor, isInMall, outlineFromGeojson } from '../utils/mall'
 
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search'
@@ -25,6 +26,7 @@ const NOMINATIM_REVERSE_URL = 'https://nominatim.openstreetmap.org/reverse'
 const NOMINATIM_LOOKUP_URL = 'https://nominatim.openstreetmap.org/lookup'
 // Same map, run by komoot, free for light use. Unlike Nominatim it forgives spelling mistakes.
 const PHOTON_URL = 'https://photon.komoot.io/api/'
+const PHOTON_TIMEOUT_MS = 5000 // people are waiting, and it is only an extra
 const MALAYSIA_BOX = '99.5,0.8,119.4,7.5'
 const PLACES_API_URL = '/api/places' // same website, so no CORS problems
 
@@ -104,8 +106,20 @@ export async function geocode(text) {
 
   let isClosest = false
   if (Array.isArray(results) && results.length === 0) {
-    results = await closestSpellings(params.get('q')).catch(() => []) // an extra: without it "no place found" is right
-    isClosest = results.length > 0
+    const typed = malaysianQuery(text)
+    // Fix the spelling ourselves first. Photon is only a spare: its free server is
+    // sometimes down for everyone (it was on the day this went live, Dec 2026).
+    const words = await import('../data/placeWords').then((file) => file.PLACE_WORDS, () => [])
+    for (const spelling of otherSpellings(typed, words)) {
+      params.set('q', spelling)
+      results = await ask()
+      if (Array.isArray(results) && results.length > 0) break
+    }
+    if (Array.isArray(results) && results.length === 0) {
+      params.set('q', typed)
+      results = await closestSpellings(typed).catch(() => [])
+    }
+    isClosest = Array.isArray(results) && results.length > 0
   }
 
   // "Mid Valley", "KLCC" and "Gurney Paragon" find only a station or bus stop
@@ -116,7 +130,7 @@ export async function geocode(text) {
     results = [...results, ...nearbyMalls(malls, results)]
   }
 
-  const found = locationCandidates(results, malaysianQuery(text))
+  const found = locationCandidates(results, isClosest ? params.get('q') : malaysianQuery(text))
   if (isClosest && found.length > 0) found.isClosest = true
   return found
 }
@@ -141,7 +155,7 @@ const OSM_LETTERS = new Set(['N', 'W', 'R'])
  * Nominatim gives the same details as a normal search (outline, hours, area).
  */
 async function closestSpellings(text) {
-  const response = await fetchWithTimeout(`${PHOTON_URL}?${new URLSearchParams({ q: text, limit: '10', lang: 'en', bbox: MALAYSIA_BOX })}`)
+  const response = await fetchWithTimeout(`${PHOTON_URL}?${new URLSearchParams({ q: text, limit: '10', lang: 'en', bbox: MALAYSIA_BOX })}`, {}, PHOTON_TIMEOUT_MS)
   if (!response.ok) return []
   const features = (await response.json())?.features
   if (!Array.isArray(features)) return []
